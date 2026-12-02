@@ -272,17 +272,17 @@
               <span class="text-[10px] uppercase tracking-wider font-bold text-rose-700">Non-Work Day</span>
             </div>
 
-            <!-- Pulled Live Google Calendar Events for Selected Day -->
+            <!-- Pulled Live Google Calendar Events & Invites for Selected Day -->
             <div id="rightGCalEventsSection" class="hidden bg-sky-50/90 border border-sky-300 rounded-lg p-2.5 space-y-1.5">
               <div class="flex items-center justify-between">
                 <h4 class="text-[11px] font-bold text-sky-950 uppercase tracking-wider flex items-center gap-1.5">
-                  <i class="fa-brands fa-google text-sky-700"></i> Google Calendar Events (<span id="rightGCalCalName">Primary</span>)
+                  <i class="fa-brands fa-google text-sky-700"></i> Google Calendar &amp; Invites (<span id="rightGCalCalName">Primary</span>)
                 </h4>
-                <button onclick="pullGoogleCalendarEvents()" class="text-[10px] font-semibold text-sky-800 hover:underline flex items-center gap-1" title="Refresh from Google Calendar">
+                <button onclick="pullGoogleCalendarEvents(true)" class="text-[10px] font-semibold text-sky-800 hover:underline flex items-center gap-1" title="Refresh events & invites from Google Calendar">
                   <i class="fa-solid fa-arrows-rotate"></i> Refresh
                 </button>
               </div>
-              <div id="rightGCalEventsList" class="space-y-1 max-h-[110px] overflow-y-auto pr-1 text-xs">
+              <div id="rightGCalEventsList" class="space-y-1.5 max-h-[135px] overflow-y-auto pr-1 text-xs">
                 <!-- Populated dynamically -->
               </div>
             </div>
@@ -546,6 +546,17 @@
               <option value="biweekly">Bi-Weekly (Every 2 weeks)</option>
               <option value="monthly">Monthly (Same day)</option>
             </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 bg-stone-100/90 p-2.5 rounded-lg border border-stone-200">
+          <div>
+            <label class="block font-bold text-stone-700 mb-1">Start Time <span class="font-normal text-stone-400">(Optional)</span></label>
+            <input type="time" id="inputStartTime" onchange="handleModalStartTimeChange(this.value)" class="w-full p-2 bg-white border border-stone-300 rounded-lg focus:outline-none">
+          </div>
+          <div>
+            <label class="block font-bold text-stone-700 mb-1">End Time <span class="font-normal text-stone-400">(Optional)</span></label>
+            <input type="time" id="inputEndTime" class="w-full p-2 bg-white border border-stone-300 rounded-lg focus:outline-none">
           </div>
         </div>
 
@@ -1506,10 +1517,11 @@
             const t = entry.item;
             const pastelColor = getPastelRoleBg(t.role);
             const repeatIcon = t.frequency !== 'once' ? '<i class="fa-solid fa-repeat text-[7px] mr-0.5 opacity-75"></i>' : '';
+            const taskTimeStr = t.startTime ? `${formatTime12h(t.startTime)} ` : '';
             const personTitle = t.person ? ` (${t.person})` : '';
             cellHtml += `
-              <div title="${escapeHtml(t.title + personTitle)}" class="text-[9px] px-1 py-0.5 rounded ${pastelColor} font-sans truncate ${t.isCompleted ? 'line-through opacity-55' : ''}">
-                ${repeatIcon}${escapeHtml(t.title)}
+              <div title="${escapeHtml(taskTimeStr + t.title + personTitle)}" class="text-[9px] px-1 py-0.5 rounded ${pastelColor} font-sans truncate ${t.isCompleted ? 'line-through opacity-55' : ''}">
+                ${repeatIcon}${taskTimeStr ? `<span class="font-bold">${escapeHtml(taskTimeStr)}</span>` : ''}${escapeHtml(t.title)}
               </div>
             `;
           } else {
@@ -1560,7 +1572,7 @@
         holidayBanner.classList.add('hidden');
       }
 
-      // Render Pulled Google Calendar Events for Selected Day
+      // Render Pulled Google Calendar Events & Invites for Selected Day
       const showGCalRight = document.getElementById('showPulledGCalCheckbox')?.checked !== false;
       const dayGCalEvents = showGCalRight ? pulledGCalEvents.filter(ev => ev.date === selectedDateStr) : [];
       const rightGCalSection = document.getElementById('rightGCalEventsSection');
@@ -1568,20 +1580,58 @@
       if (dayGCalEvents.length > 0) {
         rightGCalSection.classList.remove('hidden');
         document.getElementById('rightGCalCalName').innerText = gcalSyncConfig.calendarName || 'Primary';
-        rightGCalList.innerHTML = dayGCalEvents.map(ev => {
+        rightGCalList.innerHTML = dayGCalEvents.map((ev, idx) => {
+          const timeRangeText = ev.startTime
+            ? (ev.endTime ? `${ev.startTime} – ${ev.endTime}` : ev.startTime)
+            : 'All Day';
           const timeBadge = ev.startTime
-            ? `<span class="text-[10px] font-bold text-sky-900 bg-sky-200/80 px-1.5 py-0.2 rounded shrink-0">${escapeHtml(ev.startTime)}</span>`
+            ? `<span class="text-[10px] font-bold text-sky-900 bg-sky-200/80 px-1.5 py-0.2 rounded shrink-0">${escapeHtml(timeRangeText)}</span>`
             : `<span class="text-[10px] font-semibold text-sky-800 bg-sky-100 px-1.5 py-0.2 rounded border border-sky-300 shrink-0">All Day</span>`;
-          const openLink = ev.htmlLink
-            ? `<a href="${escapeHtml(ev.htmlLink)}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:text-sky-950 shrink-0" title="Open in Google Calendar"><i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i></a>`
+
+          let rsvpBadge = '';
+          if (ev.responseStatus === 'accepted') {
+            rsvpBadge = `<span class="text-[9px] font-semibold text-emerald-800 bg-emerald-100 border border-emerald-300 px-1.5 py-0.2 rounded shrink-0" title="Invite Accepted"><i class="fa-solid fa-check text-[8px]"></i> Accepted</span>`;
+          } else if (ev.responseStatus === 'tentative') {
+            rsvpBadge = `<span class="text-[9px] font-semibold text-amber-800 bg-amber-100 border border-amber-300 px-1.5 py-0.2 rounded shrink-0" title="Tentative Invite">Maybe</span>`;
+          } else if (ev.responseStatus === 'needsAction') {
+            rsvpBadge = `<span class="text-[9px] font-semibold text-rose-800 bg-rose-100 border border-rose-300 px-1.5 py-0.2 rounded shrink-0" title="Awaiting RSVP"><i class="fa-solid fa-envelope-open-text text-[8px]"></i> Invite</span>`;
+          } else if (ev.isInvite) {
+            rsvpBadge = `<span class="text-[9px] font-semibold text-indigo-800 bg-indigo-100 border border-indigo-300 px-1.5 py-0.2 rounded shrink-0"><i class="fa-solid fa-envelope text-[8px]"></i> Invite</span>`;
+          }
+
+          const meetLink = ev.hangoutLink
+            ? `<a href="${escapeHtml(ev.hangoutLink)}" target="_blank" rel="noopener noreferrer" class="text-[9px] font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 px-1.5 py-0.2 rounded shrink-0 inline-flex items-center gap-1" title="Join Video Meeting"><i class="fa-solid fa-video text-[8px]"></i> Join</a>`
             : '';
+
+          const locMeta = ev.location
+            ? `<span class="text-[10px] text-stone-500 truncate"><i class="fa-solid fa-location-dot text-[9px] text-stone-400"></i> ${escapeHtml(ev.location)}</span>`
+            : '';
+
+          const orgMeta = ev.organizer
+            ? `<span class="text-[10px] text-stone-500 truncate"><i class="fa-solid fa-user text-[9px] text-stone-400"></i> ${escapeHtml(ev.organizer)}</span>`
+            : '';
+
+          const copyTaskBtn = `<button onclick="copyGCalInviteToTask('${escapeHtml(ev.id)}')" class="text-[10px] font-semibold text-amber-900 bg-amber-100/90 hover:bg-amber-200 border border-amber-300 px-1.5 py-0.5 rounded shrink-0" title="Copy this calendar invite into Day's Tasks so you can check it off or adjust its time"><i class="fa-solid fa-plus text-[8px]"></i> Task</button>`;
+
+          const openLink = ev.htmlLink
+            ? `<a href="${escapeHtml(ev.htmlLink)}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:text-sky-950 shrink-0 p-0.5" title="Open Invite in Google Calendar"><i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i></a>`
+            : '';
+
           return `
-            <div class="flex items-center justify-between gap-2 bg-white/90 px-2 py-1 rounded border border-sky-200">
-              <div class="flex items-center gap-1.5 min-w-0">
-                ${timeBadge}
-                <span class="truncate font-medium text-stone-800" title="${escapeHtml(ev.title)}">${escapeHtml(ev.title)}</span>
+            <div class="bg-white/95 px-2.5 py-1.5 rounded border border-sky-200 space-y-1">
+              <div class="flex items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  ${timeBadge}
+                  <span class="truncate font-semibold text-stone-800" title="${escapeHtml(ev.title)}">${escapeHtml(ev.title)}</span>
+                  ${rsvpBadge}
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  ${meetLink}
+                  ${copyTaskBtn}
+                  ${openLink}
+                </div>
               </div>
-              ${openLink}
+              ${(locMeta || orgMeta) ? `<div class="flex flex-wrap items-center gap-2 pl-0.5">${orgMeta}${locMeta}</div>` : ''}
             </div>
           `;
         }).join('');
@@ -1619,6 +1669,18 @@
             ? `<a href="${escapeHtml(t.link)}" target="_blank" rel="noopener noreferrer" class="text-[9px] text-blue-800 bg-blue-100/80 hover:bg-blue-200 px-1.5 py-0.2 rounded border border-blue-300 inline-flex items-center gap-1 font-medium"><i class="fa-solid fa-arrow-up-right-from-square text-[8px]"></i> Open Link</a>`
             : '';
 
+          const timeLabelText = t.startTime
+            ? (t.endTime ? `${formatTime12h(t.startTime)} – ${formatTime12h(t.endTime)}` : formatTime12h(t.startTime))
+            : 'Set Time';
+
+          const timeBadgeBtn = t.startTime
+            ? `<button onclick="toggleInlineTimeEditor('${t.id}')" title="Click to adjust task time" class="text-[9px] font-bold text-amber-950 bg-amber-200/80 hover:bg-amber-300 px-1.5 py-0.2 rounded border border-amber-400 inline-flex items-center gap-1"><i class="fa-regular fa-clock text-[8px]"></i> ${escapeHtml(timeLabelText)}</button>`
+            : `<button onclick="toggleInlineTimeEditor('${t.id}')" title="Click to set a specific time for this task" class="text-[9px] font-medium text-stone-500 hover:text-amber-900 bg-stone-100 hover:bg-amber-100 px-1.5 py-0.2 rounded border border-stone-300 inline-flex items-center gap-1"><i class="fa-regular fa-clock text-[8px]"></i> + Time</button>`;
+
+          const gcalSyncBadge = t.gcal
+            ? `<span class="text-[9px] font-semibold text-sky-800 bg-sky-100/80 px-1.5 py-0.2 rounded border border-sky-300 inline-flex items-center gap-1" title="Marked for Google Calendar Sync"><i class="fa-brands fa-google text-[8px]"></i> Synced</span>`
+            : '';
+
           item.innerHTML = `
             <div class="flex items-start justify-between gap-2">
               <div class="flex items-start gap-2 flex-1 min-w-0">
@@ -1627,18 +1689,32 @@
                   <div class="${t.isCompleted ? 'line-through text-stone-400' : 'text-stone-900 font-semibold'} break-words">${escapeHtml(t.title)}</div>
                   ${t.notes ? `<p class="text-[11px] text-stone-600 mt-0.5 italic break-words">${linkifyText(t.notes)}</p>` : ''}
                   <div class="flex flex-wrap items-center gap-1 mt-1">
+                    ${timeBadgeBtn}
                     <span class="text-[9px] px-1.5 py-0.2 rounded ${getPastelRoleBg(t.role)}">${escapeHtml(t.role)}</span>
                     ${personBadge}
                     ${freqBadge}
+                    ${gcalSyncBadge}
                     ${dedicatedLinkBadge}
                     ${tagsHtml}
+                  </div>
+                  <!-- Inline Quick Time Adjuster -->
+                  <div id="inline-time-editor-${t.id}" class="hidden mt-1.5 p-1.5 bg-amber-50 border border-amber-300 rounded flex flex-wrap items-center gap-1.5 text-[10px]">
+                    <span class="font-bold text-amber-950">Time:</span>
+                    <input type="time" id="inline-start-${t.id}" value="${escapeHtml(t.startTime || '')}" class="p-0.5 bg-white border border-stone-300 rounded text-[10px]">
+                    <span class="text-stone-500">to</span>
+                    <input type="time" id="inline-end-${t.id}" value="${escapeHtml(t.endTime || '')}" class="p-0.5 bg-white border border-stone-300 rounded text-[10px]">
+                    <button onclick="saveInlineTaskTime('${t.id}')" class="px-2 py-0.5 bg-amber-800 hover:bg-amber-900 text-white rounded font-semibold">Save</button>
+                    <button onclick="clearInlineTaskTime('${t.id}')" class="px-1.5 py-0.5 bg-stone-200 hover:bg-stone-300 text-stone-700 rounded">Clear</button>
                   </div>
                 </div>
               </div>
 
-              <!-- Action Buttons (GCal Link, Duplicate, Edit, Delete) -->
-              <div class="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition-opacity shrink-0">
-                <a href="${buildGoogleCalendarUrl(t, selectedDateStr)}" target="_blank" title="Add to Google Calendar" class="text-stone-400 hover:text-amber-700 p-1">
+              <!-- Action Buttons (Toggle GCal Mark, Direct GCal Link, Duplicate, Edit, Delete) -->
+              <div class="flex items-center gap-1 opacity-75 group-hover:opacity-100 transition-opacity shrink-0">
+                <button onclick="toggleTaskGCalMark('${t.id}')" title="${t.gcal ? 'Marked for Google Calendar (Click to unmark)' : 'Mark for Google Calendar Sync'}" class="${t.gcal ? 'text-sky-700 hover:text-sky-950' : 'text-stone-400 hover:text-sky-700'} p-1">
+                  <i class="fa-brands fa-google text-[11px]"></i>
+                </button>
+                <a href="${buildGoogleCalendarUrl(t, selectedDateStr)}" target="_blank" title="Open/Add in Google Calendar Web" class="text-stone-400 hover:text-amber-700 p-1">
                   <i class="fa-solid fa-calendar-plus"></i>
                 </a>
                 <button onclick="duplicateTask('${t.id}')" title="Duplicate / Copy Task" class="text-stone-400 hover:text-emerald-800 p-1">
@@ -1769,10 +1845,12 @@
         item.className = `p-1.5 rounded bg-amber-50/60 border border-amber-200/80 flex items-center justify-between text-xs gap-2`;
         const shortDate = parseLocalDate(t.occurrenceDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
         const personTag = t.person ? `<span class="text-[9px] text-stone-600 bg-stone-200/80 px-1 rounded truncate max-w-[85px]" title="${escapeHtml(t.person)}">${escapeHtml(t.person)}</span>` : '';
+        const timePill = t.startTime ? `<span class="text-[9px] font-bold text-amber-900 bg-amber-200/70 px-1 rounded shrink-0">${escapeHtml(formatTime12h(t.startTime))}</span>` : '';
         
         item.innerHTML = `
-          <div class="flex items-center gap-2 min-w-0">
+          <div class="flex items-center gap-1.5 min-w-0">
             <input type="checkbox" ${t.isCompleted ? 'checked' : ''} onchange="toggleTaskOccurrence('${t.id}', '${t.occurrenceDate}')" class="w-3.5 h-3.5 text-amber-800 cursor-pointer shrink-0">
+            ${timePill}
             <span class="truncate ${t.isCompleted ? 'line-through text-stone-400' : 'text-stone-800 font-medium'}">${escapeHtml(t.title)}</span>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
@@ -1876,10 +1954,12 @@
           : `<span class="text-[11px] text-stone-400 italic">One-time</span>`;
 
         tr.innerHTML = `
-          <td class="py-2.5 px-3 max-w-[240px]">
+          <td class="py-2.5 px-3 max-w-[250px]">
             <div class="font-semibold text-stone-900 truncate" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</div>
             <div class="mt-0.5 flex flex-wrap items-center gap-1">
+              ${t.startTime ? `<span class="text-[9px] font-bold text-amber-950 bg-amber-200/80 px-1.5 py-0.2 rounded border border-amber-300"><i class="fa-regular fa-clock text-[8px]"></i> ${escapeHtml(formatTime12h(t.startTime))}${t.endTime ? '–' + escapeHtml(formatTime12h(t.endTime)) : ''}</span>` : ''}
               <span class="text-[9px] px-1.5 py-0.2 rounded ${getPastelRoleBg(t.role)}">${escapeHtml(t.role)}</span>
+              <button onclick="toggleTaskGCalMark('${t.id}')" title="Toggle Google Calendar Sync Mark" class="text-[9px] px-1.5 py-0.2 rounded border ${t.gcal ? 'bg-sky-100 text-sky-900 border-sky-300 font-semibold' : 'bg-stone-100 text-stone-400 border-stone-200'}"><i class="fa-brands fa-google text-[8px]"></i> ${t.gcal ? 'GCal' : 'Off'}</button>
               ${t.link ? `<a href="${escapeHtml(t.link)}" target="_blank" class="text-[9px] text-blue-700 hover:underline"><i class="fa-solid fa-link"></i> Link</a>` : ''}
             </div>
           </td>
@@ -2215,6 +2295,115 @@
       sel.value = clean;
     }
 
+    function formatTime12h(hhmm) {
+      if (!hhmm || !hhmm.includes(':')) return hhmm || '';
+      const [hStr, mStr] = hhmm.split(':');
+      let h = parseInt(hStr, 10);
+      const ampm = h >= 12 ? 'PM' : 'AM';
+      h = h % 12 || 12;
+      return `${h}:${mStr} ${ampm}`;
+    }
+
+    function addMinutesToTime24(hhmm, minsToAdd) {
+      if (!hhmm || !hhmm.includes(':')) return '';
+      const [hStr, mStr] = hhmm.split(':');
+      let total = parseInt(hStr, 10) * 60 + parseInt(mStr, 10) + minsToAdd;
+      if (total >= 24 * 60) total = 23 * 60 + 59;
+      const nh = String(Math.floor(total / 60)).padStart(2, '0');
+      const nm = String(total % 60).padStart(2, '0');
+      return `${nh}:${nm}`;
+    }
+
+    function handleModalStartTimeChange(startVal) {
+      const endInput = document.getElementById('inputEndTime');
+      if (startVal && !endInput.value) {
+        endInput.value = addMinutesToTime24(startVal, 60);
+      }
+    }
+
+    function toggleInlineTimeEditor(taskId) {
+      const el = document.getElementById(`inline-time-editor-${taskId}`);
+      if (el) el.classList.toggle('hidden');
+    }
+
+    function saveInlineTaskTime(taskId) {
+      const task = plannerTasks.find(t => t.id === taskId);
+      if (!task) return;
+      const sVal = document.getElementById(`inline-start-${taskId}`).value;
+      let eVal = document.getElementById(`inline-end-${taskId}`).value;
+      if (sVal && !eVal) eVal = addMinutesToTime24(sVal, 60);
+      task.startTime = sVal;
+      task.endTime = sVal ? eVal : '';
+      saveTasks();
+      renderPlannerSpread();
+      if (currentView === 'overview') renderTaskOverview();
+      if (gcalSyncConfig.autoSync && task.gcal) {
+        autoSyncTaskToGoogleCalendar(task);
+      }
+    }
+
+    function clearInlineTaskTime(taskId) {
+      const task = plannerTasks.find(t => t.id === taskId);
+      if (!task) return;
+      task.startTime = '';
+      task.endTime = '';
+      saveTasks();
+      renderPlannerSpread();
+      if (currentView === 'overview') renderTaskOverview();
+      if (gcalSyncConfig.autoSync && task.gcal) {
+        autoSyncTaskToGoogleCalendar(task);
+      }
+    }
+
+    function toggleTaskGCalMark(taskId) {
+      const task = plannerTasks.find(t => t.id === taskId);
+      if (!task) return;
+      task.gcal = !task.gcal;
+      saveTasks();
+      renderPlannerSpread();
+      if (currentView === 'overview') renderTaskOverview();
+      if (currentView === 'boss') renderBossSheet();
+      if (gcalSyncConfig.autoSync && task.gcal) {
+        autoSyncTaskToGoogleCalendar(task);
+      }
+    }
+
+    function copyGCalInviteToTask(gcalEventId) {
+      const ev = pulledGCalEvents.find(e => e.id === gcalEventId);
+      if (!ev) return;
+
+      const noteBits = [];
+      if (ev.organizer) noteBits.push(`Organizer: ${ev.organizer}`);
+      if (ev.location) noteBits.push(`Location: ${ev.location}`);
+      if (ev.description) noteBits.push(ev.description);
+
+      const newTask = {
+        id: 'task_' + Date.now(),
+        title: ev.title,
+        role: customRoles[0]?.name || 'Data & Analytics',
+        person: ev.organizer || '',
+        tags: ['meeting', 'gcal-invite'],
+        date: ev.date,
+        startTime: ev.startTime24 || '',
+        endTime: ev.endTime24 || '',
+        frequency: 'once',
+        repeatEnd: '',
+        skipHolidays: false,
+        link: ev.hangoutLink || ev.htmlLink || '',
+        notes: noteBits.join(' | ').slice(0, 400),
+        completed: false,
+        completedDates: [],
+        gcal: false,
+        annualDefault: false
+      };
+
+      plannerTasks.push(newTask);
+      saveTasks();
+      syncRoleAndPeopleDropdowns();
+      renderPlannerSpread();
+      openEditTaskModal(newTask.id);
+    }
+
     function openTaskModal() {
       syncRoleAndPeopleDropdowns();
       document.getElementById('taskModalTitle').innerText = 'Write New Planner Task';
@@ -2224,6 +2413,8 @@
       setTaskModalPersonValue('');
       document.getElementById('inputTags').value = '';
       document.getElementById('inputDate').value = selectedDateStr;
+      document.getElementById('inputStartTime').value = '';
+      document.getElementById('inputEndTime').value = '';
       document.getElementById('inputFrequency').value = 'once';
       document.getElementById('inputRepeatEnd').value = `${activeStartYear + 1}-06-15`;
       document.getElementById('inputSkipHolidays').checked = true;
@@ -2256,6 +2447,8 @@
       setTaskModalPersonValue(task.person || '');
       document.getElementById('inputTags').value = (task.tags || []).join(', ');
       document.getElementById('inputDate').value = task.date;
+      document.getElementById('inputStartTime').value = task.startTime || '';
+      document.getElementById('inputEndTime').value = task.endTime || '';
       document.getElementById('inputFrequency').value = task.frequency || 'once';
       document.getElementById('inputRepeatEnd').value = task.repeatEnd || `${activeStartYear + 1}-06-15`;
       document.getElementById('inputSkipHolidays').checked = task.skipHolidays !== false;
@@ -2294,12 +2487,20 @@
         savePeopleGroups();
       }
 
+      const startTimeVal = document.getElementById('inputStartTime').value;
+      let endTimeVal = document.getElementById('inputEndTime').value;
+      if (startTimeVal && !endTimeVal) {
+        endTimeVal = addMinutesToTime24(startTimeVal, 60);
+      }
+
       const taskData = {
         title: document.getElementById('inputTitle').value.trim(),
         role: document.getElementById('inputRole').value,
         person: personVal,
         tags: parsedTags,
         date: document.getElementById('inputDate').value,
+        startTime: startTimeVal,
+        endTime: startTimeVal ? endTimeVal : '',
         frequency: document.getElementById('inputFrequency').value,
         repeatEnd: document.getElementById('inputRepeatEnd').value,
         skipHolidays: document.getElementById('inputSkipHolidays').checked,
@@ -2759,18 +2960,41 @@
           .map(ev => {
             let dateStr = '';
             let startTime = '';
+            let endTime = '';
+            let startTime24 = '';
+            let endTime24 = '';
             if (ev.start?.date) {
               dateStr = ev.start.date;
             } else if (ev.start?.dateTime) {
-              const dt = new Date(ev.start.dateTime);
-              dateStr = formatDateISO(dt);
-              startTime = dt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+              const dtStart = new Date(ev.start.dateTime);
+              dateStr = formatDateISO(dtStart);
+              startTime = dtStart.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+              startTime24 = `${String(dtStart.getHours()).padStart(2, '0')}:${String(dtStart.getMinutes()).padStart(2, '0')}`;
+              if (ev.end?.dateTime) {
+                const dtEnd = new Date(ev.end.dateTime);
+                endTime = dtEnd.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+                endTime24 = `${String(dtEnd.getHours()).padStart(2, '0')}:${String(dtEnd.getMinutes()).padStart(2, '0')}`;
+              }
             }
+
+            const selfAttendee = (ev.attendees || []).find(a => a.self);
+            const isInvite = Array.isArray(ev.attendees) && ev.attendees.length > 0;
+            const organizerName = ev.organizer?.displayName || ev.organizer?.email || '';
+
             return {
               id: ev.id,
               title: ev.summary || '(Untitled Event)',
               date: dateStr,
               startTime: startTime,
+              endTime: endTime,
+              startTime24: startTime24,
+              endTime24: endTime24,
+              isInvite: isInvite,
+              responseStatus: selfAttendee?.responseStatus || '',
+              organizer: organizerName,
+              location: ev.location || '',
+              hangoutLink: ev.hangoutLink || '',
+              description: ev.description || '',
               htmlLink: ev.htmlLink || ''
             };
           })
@@ -2791,7 +3015,14 @@
       }
     }
 
-    async function upsertSingleEventToGoogleCalendar(token, calId, eventKey, summary, dateStr, description, linkUrl) {
+    function buildLocalIsoDateTime(dateStr, hhmm) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const [hh, mm] = hhmm.split(':').map(Number);
+      const dt = new Date(y, m - 1, d, hh, mm, 0);
+      return dt.toISOString();
+    }
+
+    async function upsertSingleEventToGoogleCalendar(token, calId, eventKey, summary, dateStr, description, linkUrl, startTime = '', endTime = '') {
       const nextDayObj = parseLocalDate(dateStr);
       nextDayObj.setDate(nextDayObj.getDate() + 1);
       const endDateStr = formatDateISO(nextDayObj);
@@ -2807,11 +3038,19 @@
         }
       }
 
+      let startObj = { date: dateStr };
+      let endObj = { date: endDateStr };
+      if (startTime) {
+        const effectiveEnd = endTime || addMinutesToTime24(startTime, 60);
+        startObj = { dateTime: buildLocalIsoDateTime(dateStr, startTime) };
+        endObj = { dateTime: buildLocalIsoDateTime(dateStr, effectiveEnd) };
+      }
+
       const payload = {
         summary: summary,
         description: description,
-        start: { date: dateStr },
-        end: { date: endDateStr },
+        start: startObj,
+        end: endObj,
         extendedProperties: {
           private: {
             plannerOccKey: eventKey,
@@ -2863,7 +3102,9 @@
             `[${occ.role}] ${occ.title}`,
             occ.occurrenceDate,
             descParts.join('\n\n'),
-            occ.link || ''
+            occ.link || '',
+            occ.startTime || '',
+            occ.endTime || ''
           );
         }
 
@@ -2925,7 +3166,9 @@
             `[${occ.role}] ${occ.title}`,
             occ.occurrenceDate,
             descParts.join('\n\n'),
-            occ.link || ''
+            occ.link || '',
+            occ.startTime || '',
+            occ.endTime || ''
           );
         }
 
@@ -2946,10 +3189,19 @@
     function closeSyncGuideModal() { document.getElementById('syncGuideModal').classList.add('hidden'); }
 
     function buildGoogleCalendarUrl(task, dateStr) {
-      const cleanDate = dateStr.replace(/-/g, '');
-      const nextDayObj = parseLocalDate(dateStr);
-      nextDayObj.setDate(nextDayObj.getDate() + 1);
-      const cleanNextDate = formatDateISO(nextDayObj).replace(/-/g, '');
+      let datesParam = '';
+      if (task.startTime) {
+        const effEnd = task.endTime || addMinutesToTime24(task.startTime, 60);
+        const startIsoCompact = buildLocalIsoDateTime(dateStr, task.startTime).replace(/[-:]/g, '').split('.')[0] + 'Z';
+        const endIsoCompact = buildLocalIsoDateTime(dateStr, effEnd).replace(/[-:]/g, '').split('.')[0] + 'Z';
+        datesParam = `${startIsoCompact}/${endIsoCompact}`;
+      } else {
+        const cleanDate = dateStr.replace(/-/g, '');
+        const nextDayObj = parseLocalDate(dateStr);
+        nextDayObj.setDate(nextDayObj.getDate() + 1);
+        const cleanNextDate = formatDateISO(nextDayObj).replace(/-/g, '');
+        datesParam = `${cleanDate}/${cleanNextDate}`;
+      }
 
       const title = encodeURIComponent(`[${task.role}] ${task.title}`);
       let detailParts = [];
@@ -2957,7 +3209,7 @@
       if (task.link) detailParts.push(`Link: ${task.link}`);
       if (task.notes) detailParts.push(task.notes);
       const details = encodeURIComponent(detailParts.join('\n\n') || 'Scheduled from Academic Paper Planner');
-      return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${cleanDate}/${cleanNextDate}&details=${details}`;
+      return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${datesParam}&details=${details}`;
     }
 
     function downloadICSFile(onlyMarkedGcal) {
@@ -2994,8 +3246,16 @@
         ics.push('BEGIN:VEVENT');
         ics.push(`UID:planner-${t.id}-${dtStart}-${idx}@academicplanner.local`);
         ics.push(`DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').split('.')[0]}Z`);
-        ics.push(`DTSTART;VALUE=DATE:${dtStart}`);
-        ics.push(`DTEND;VALUE=DATE:${dtEnd}`);
+        if (t.startTime) {
+          const effEnd = t.endTime || addMinutesToTime24(t.startTime, 60);
+          const dtStartTimed = buildLocalIsoDateTime(t.occurrenceDate, t.startTime).replace(/[-:]/g, '').split('.')[0] + 'Z';
+          const dtEndTimed = buildLocalIsoDateTime(t.occurrenceDate, effEnd).replace(/[-:]/g, '').split('.')[0] + 'Z';
+          ics.push(`DTSTART:${dtStartTimed}`);
+          ics.push(`DTEND:${dtEndTimed}`);
+        } else {
+          ics.push(`DTSTART;VALUE=DATE:${dtStart}`);
+          ics.push(`DTEND;VALUE=DATE:${dtEnd}`);
+        }
         ics.push(`SUMMARY:[${t.role}] ${t.title}`);
         
         let descParts = [];
