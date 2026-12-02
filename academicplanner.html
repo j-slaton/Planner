@@ -11,6 +11,50 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 
+  <!-- ==================== JSON BACKUP & RESTORE MODAL ==================== -->
+  <div id="backupModal" class="fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-stone-50 rounded-2xl max-w-lg w-full p-6 paper-shadow border border-stone-300 space-y-4">
+      <div class="flex justify-between items-center border-b border-stone-300 pb-2">
+        <h3 class="font-serif text-lg font-bold text-stone-900 flex items-center gap-2">
+          <i class="fa-solid fa-shield-halved text-emerald-700"></i> Backup &amp; Restore Planner Data
+        </h3>
+        <button onclick="closeBackupModal()" class="text-stone-400 hover:text-stone-700">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="bg-amber-50 border border-amber-300 rounded-xl p-3.5 text-xs text-stone-700 space-y-1.5">
+        <p class="font-bold text-amber-950 flex items-center gap-1.5">
+          <i class="fa-solid fa-circle-info text-amber-800"></i> Why save a backup file?
+        </p>
+        <p>
+          Your planner saves changes automatically in this browser's local storage. Clearing browser cookies/site data or switching computers will clear local storage unless you keep a backup file or sync to Google Calendar.
+        </p>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div class="bg-white p-3.5 rounded-xl border border-stone-300 space-y-2">
+          <h4 class="font-serif font-bold text-sm text-stone-900">1. Download Full Planner Backup (.json)</h4>
+          <p class="text-stone-600">Saves all tasks, completion checkmarks, daily notes &amp; links, holidays, custom roles, people/groups, and executive notes into a single file.</p>
+          <button onclick="downloadFullBackupJSON()" class="px-4 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg font-medium shadow flex items-center gap-2">
+            <i class="fa-solid fa-download"></i> Download Full Backup File
+          </button>
+        </div>
+
+        <div class="bg-white p-3.5 rounded-xl border border-stone-300 space-y-2">
+          <h4 class="font-serif font-bold text-sm text-stone-900">2. Restore from Backup File (.json)</h4>
+          <p class="text-stone-600">Select a previously saved <code>academic_planner_backup_*.json</code> file to restore all data into this browser.</p>
+          <input type="file" id="restoreBackupFileInput" accept=".json,application/json" onchange="handleRestoreBackupFile(event)" class="block w-full text-xs text-stone-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-stone-800 file:text-white hover:file:bg-stone-900 cursor-pointer">
+        </div>
+      </div>
+
+      <div class="pt-2 border-t border-stone-300 flex justify-end">
+        <button onclick="closeBackupModal()" class="px-4 py-1.5 bg-stone-800 text-white rounded-lg text-xs font-medium">Close</button>
+      </div>
+    </div>
+  </div>
+
+
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -139,9 +183,13 @@
         <button onclick="openHolidayModal()" class="px-3 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-rose-200 border border-stone-600 rounded-lg transition-all flex items-center gap-1.5">
           <i class="fa-solid fa-umbrella-beach text-xs"></i> Holidays
         </button>
-        <button onclick="openSyncGuideModal()" id="navGCalSyncBtn" class="px-3 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-amber-300 border border-stone-600 rounded-lg transition-all flex items-center gap-1.5">
+        <button onclick="openBackupModal()" class="px-3 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-stone-200 border border-stone-600 rounded-lg transition-all flex items-center gap-1.5" title="Download full JSON backup or restore saved planner data">
+          <i class="fa-solid fa-shield-halved text-xs text-emerald-300"></i> Backup
+        </button>
+        <button onclick="openSyncGuideModal()" id="navGCalSyncBtn" class="px-3 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-amber-300 border border-stone-600 rounded-lg transition-all flex items-center gap-1.5" title="Google Calendar & Google Drive Cross-Device Cloud Sync">
           <span id="navGCalStatusDot" class="w-2 h-2 rounded-full bg-stone-400"></span>
-          <i class="fa-brands fa-google text-xs"></i> <span id="navGCalBtnLabel">Google Calendar Sync</span>
+          <i class="fa-brands fa-google text-xs"></i> <span id="navGCalBtnLabel">Google Cloud Sync</span>
+          <span id="navDriveSyncPill" class="hidden ml-1 px-1.5 py-0.2 rounded bg-emerald-900/90 text-emerald-200 border border-emerald-600 text-[10px] font-semibold">Drive Synced</span>
         </button>
       </div>
 
@@ -310,8 +358,11 @@
                 <h4 class="text-xs font-bold text-stone-700 uppercase tracking-wider flex items-center gap-1.5">
                   <i class="fa-solid fa-feather-pointed text-amber-800"></i> Daily Notes & Links
                 </h4>
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-1.5">
                   <span id="noteSaveStatus" class="text-[10px] text-stone-400 italic">Auto-saved</span>
+                  <button onclick="syncSingleDailyNoteToGoogleCalendar(selectedDateStr, true)" title="Push this day's notes & links to Google Calendar" class="text-[10px] font-semibold text-sky-900 bg-sky-100/90 hover:bg-sky-200 px-2 py-0.5 rounded border border-sky-300 inline-flex items-center gap-1">
+                    <i class="fa-brands fa-google text-[9px]"></i> Sync Note
+                  </button>
                   <button id="toggleNoteEditBtn" onclick="toggleNoteEditMode()" class="text-[10px] font-semibold text-amber-800 bg-amber-100/80 hover:bg-amber-200/80 px-2 py-0.5 rounded border border-amber-300">
                     Edit Text
                   </button>
@@ -733,7 +784,7 @@
     <div class="bg-stone-50 rounded-2xl max-w-2xl w-full p-6 paper-shadow border border-stone-300 space-y-4 max-h-[92vh] overflow-y-auto">
       <div class="flex justify-between items-center border-b border-stone-300 pb-3">
         <h3 class="font-serif text-xl font-bold text-stone-900 flex items-center gap-2">
-          <i class="fa-brands fa-google text-amber-800"></i> Live Google Calendar 2-Way Sync & Export
+          <i class="fa-brands fa-google text-amber-800"></i> Google Drive &amp; Calendar Cross-Device Sync
         </h3>
         <button onclick="closeSyncGuideModal()" class="text-stone-400 hover:text-stone-700">
           <i class="fa-solid fa-xmark"></i>
@@ -745,9 +796,9 @@
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h4 class="font-serif font-bold text-sm text-sky-950 flex items-center gap-1.5">
-              <i class="fa-solid fa-cloud-arrow-up text-sky-700"></i> Live Google Calendar Connection (2-Way)
+              <i class="fa-solid fa-cloud-arrow-up text-sky-700"></i> Live Google Drive &amp; Calendar Cloud Connection
             </h4>
-            <p class="text-[11px] text-stone-600">Pull your real Google Calendar events into the planner and auto-push new/edited tasks back.</p>
+            <p class="text-[11px] text-stone-600">Automatically saves all tasks, daily notes, links, holidays, and roles to your Google Drive across devices—and syncs with Google Calendar.</p>
           </div>
           <span id="gcalConnectionBadge" class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-stone-200 text-stone-700">Not Connected</span>
         </div>
@@ -771,7 +822,7 @@
           <div id="gcalSetupHelp" class="hidden bg-stone-100 p-2.5 rounded border border-stone-300 text-[11px] text-stone-700 space-y-1">
             <p class="font-bold text-stone-900">One-Time Google Cloud Setup (Free &amp; Secure):</p>
             <ol class="list-decimal list-inside space-y-0.5">
-              <li>Open <strong>console.cloud.google.com</strong> &rarr; Create a project &rarr; Enable <strong>Google Calendar API</strong>.</li>
+              <li>Open <strong>console.cloud.google.com</strong> &rarr; Create a project &rarr; Enable both <strong>Google Calendar API</strong> and <strong>Google Drive API</strong>.</li>
               <li>Go to <strong>Google Auth platform &rarr; Branding &amp; Audience</strong> (choose <em>Internal</em> for your school Google Workspace, or <em>External</em> + add your email as Test User).</li>
               <li>Go to <strong>Clients &rarr; Create Client &rarr; Web application</strong>. Add the URL where you host this planner (e.g., <code>https://yourname.github.io</code> or <code>http://localhost:8080</code>) under <strong>Authorized JavaScript origins</strong>.</li>
               <li>Copy the <strong>Client ID</strong> (never use a Client Secret in HTML) and paste it above.</li>
@@ -801,15 +852,39 @@
             </div>
           </div>
 
-          <!-- Auto-Sync Toggle -->
-          <div class="bg-white p-2.5 rounded-lg border border-sky-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <!-- Google Drive Automatic Cross-Device Backup Box -->
+          <div class="bg-emerald-50/90 p-2.5 rounded-lg border border-emerald-300 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="flex items-center gap-2 font-semibold text-emerald-950 cursor-pointer">
+                <input type="checkbox" id="gdriveAutoSyncToggle" onchange="toggleGDriveAutoSync(this.checked)" class="rounded text-emerald-800 w-4 h-4">
+                <span><i class="fa-brands fa-google-drive text-emerald-700 mr-1"></i> Auto-save &amp; load all planner data in Google Drive (Cross-Device)</span>
+              </label>
+              <span id="gdriveSyncStatusBadge" class="text-[10px] font-semibold text-emerald-800 bg-white px-2 py-0.5 rounded border border-emerald-300">Ready</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-emerald-200/70">
+              <button type="button" onclick="savePlannerStateToGoogleDrive(true)" class="px-2.5 py-1 bg-emerald-800 hover:bg-emerald-900 text-white rounded text-[11px] font-medium">
+                <i class="fa-solid fa-cloud-arrow-up mr-1"></i> Save to Drive Now
+              </button>
+              <button type="button" onclick="loadPlannerStateFromGoogleDrive(true)" class="px-2.5 py-1 bg-white hover:bg-emerald-100 text-emerald-900 border border-emerald-300 rounded text-[11px] font-medium">
+                <i class="fa-solid fa-cloud-arrow-down mr-1"></i> Load Latest from Drive
+              </button>
+            </div>
+          </div>
+
+          <!-- Auto-Sync Toggle & Sync Buttons -->
+          <div class="bg-white p-2.5 rounded-lg border border-sky-200 space-y-2">
             <label class="flex items-center gap-2 font-semibold text-stone-800 cursor-pointer">
               <input type="checkbox" id="gcalAutoSyncToggle" onchange="toggleGCalAutoSync(this.checked)" class="rounded text-sky-800 w-4 h-4">
-              <span>Auto-sync future added/edited tasks &amp; holidays to Google Calendar</span>
+              <span>Auto-sync tasks, completions (✓), daily notes &amp; holidays to Google Calendar</span>
             </label>
-            <button type="button" onclick="pushAllFutureTasksToGCal()" class="px-2.5 py-1 bg-emerald-800 hover:bg-emerald-900 text-white rounded text-[11px] font-medium shrink-0">
-              Sync Future Tasks Now
-            </button>
+            <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-stone-100">
+              <button type="button" onclick="pushAllFutureTasksToGCal()" class="px-2.5 py-1.5 bg-emerald-800 hover:bg-emerald-900 text-white rounded text-[11px] font-medium">
+                <i class="fa-solid fa-check-double mr-1"></i> Sync Future Tasks &amp; Statuses
+              </button>
+              <button type="button" onclick="pushAllDailyNotesToGCal()" class="px-2.5 py-1.5 bg-sky-800 hover:bg-sky-900 text-white rounded text-[11px] font-medium">
+                <i class="fa-solid fa-feather-pointed mr-1"></i> Sync All Daily Notes &amp; Links
+              </button>
+            </div>
           </div>
           <p id="gcalLastSyncStatus" class="text-[11px] text-stone-600 italic"></p>
         </div>
@@ -822,13 +897,19 @@
           Prefer not to connect an API? Download your scheduled tasks as an <code>.ics</code> file and import it under Google Calendar <strong>Settings (+) &gt; Import &amp; Export</strong>.
         </p>
 
-        <!-- Date Scope Option (From Today Forward vs Full School Year) -->
-        <div class="bg-white/80 p-2.5 rounded-lg border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-          <label class="flex items-center gap-2 font-semibold text-stone-800 cursor-pointer">
-            <input type="checkbox" id="exportFromTodayOnly" checked class="rounded text-amber-800 w-4 h-4">
-            <span>Export from Today going forward only (<span id="exportTodayLabel" class="text-amber-800"></span>)</span>
+        <!-- Date Scope & Daily Notes Option -->
+        <div class="bg-white/80 p-2.5 rounded-lg border border-amber-200 space-y-1.5 text-xs">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <label class="flex items-center gap-2 font-semibold text-stone-800 cursor-pointer">
+              <input type="checkbox" id="exportFromTodayOnly" checked class="rounded text-amber-800 w-4 h-4">
+              <span>Export from Today going forward only (<span id="exportTodayLabel" class="text-amber-800"></span>)</span>
+            </label>
+            <span class="text-[11px] text-stone-500">Uncheck to include past dates</span>
+          </div>
+          <label class="flex items-center gap-2 font-medium text-stone-700 cursor-pointer pt-1 border-t border-amber-100">
+            <input type="checkbox" id="exportIncludeDailyNotes" checked class="rounded text-amber-800 w-4 h-4">
+            <span>Include Daily Notes &amp; Links as all-day calendar events</span>
           </label>
-          <span class="text-[11px] text-stone-500">Uncheck to include past dates</span>
         </div>
 
         <div class="flex flex-wrap gap-2 pt-1">
@@ -965,8 +1046,12 @@
       calendarId: 'primary',
       calendarName: 'Primary',
       autoSync: false,
+      driveAutoSync: true,
+      driveFileId: '',
+      driveLastSyncedAt: '',
       lastSyncedAt: ''
     };
+    let driveSaveDebounceTimer = null;
     let gcalAccessToken = '';
     let gcalTokenExpiry = 0;
     let gcalTokenClient = null;
@@ -1142,13 +1227,17 @@
       }
     }
 
-    function saveTasks() { localStorage.setItem('paper_planner_tasks_v3', JSON.stringify(plannerTasks)); }
-    function saveHolidays() { localStorage.setItem('paper_planner_holidays_v3', JSON.stringify(schoolHolidays)); }
-    function saveNotes() { localStorage.setItem('paper_planner_notes_v3', JSON.stringify(dailyNotes)); }
-    function saveRoles() { localStorage.setItem('paper_planner_roles_v3', JSON.stringify(customRoles)); }
-    function savePeopleGroups() { localStorage.setItem('paper_planner_people_v3', JSON.stringify(savedPeopleGroups)); }
-    function saveCategorySummaryNotes() { localStorage.setItem('paper_planner_cat_notes_v3', JSON.stringify(categorySummaryNotes)); }
-    function saveCustomMonthPhases() { localStorage.setItem('paper_planner_phases_v3', JSON.stringify(customMonthPhases)); }
+    function stampLocalUpdated() {
+      localStorage.setItem('paper_planner_local_updated_v4', new Date().toISOString());
+      scheduleGoogleDriveAutoSave();
+    }
+    function saveTasks() { localStorage.setItem('paper_planner_tasks_v3', JSON.stringify(plannerTasks)); stampLocalUpdated(); }
+    function saveHolidays() { localStorage.setItem('paper_planner_holidays_v3', JSON.stringify(schoolHolidays)); stampLocalUpdated(); }
+    function saveNotes() { localStorage.setItem('paper_planner_notes_v3', JSON.stringify(dailyNotes)); stampLocalUpdated(); }
+    function saveRoles() { localStorage.setItem('paper_planner_roles_v3', JSON.stringify(customRoles)); stampLocalUpdated(); }
+    function savePeopleGroups() { localStorage.setItem('paper_planner_people_v3', JSON.stringify(savedPeopleGroups)); stampLocalUpdated(); }
+    function saveCategorySummaryNotes() { localStorage.setItem('paper_planner_cat_notes_v3', JSON.stringify(categorySummaryNotes)); stampLocalUpdated(); }
+    function saveCustomMonthPhases() { localStorage.setItem('paper_planner_phases_v3', JSON.stringify(customMonthPhases)); stampLocalUpdated(); }
 
     function getEffectiveMonthPhase(monthObj) {
       if (customMonthPhases[monthObj.key] !== undefined) {
@@ -1780,6 +1869,9 @@
         textareaEl.classList.add('hidden');
         previewEl.classList.remove('hidden');
         btn.innerText = 'Edit Text';
+        if (gcalSyncConfig.autoSync && (dailyNotes[selectedDateStr] || '').trim()) {
+          syncSingleDailyNoteToGoogleCalendar(selectedDateStr, false);
+        }
       }
     }
 
@@ -2551,19 +2643,30 @@
       const task = plannerTasks.find(t => t.id === id);
       if (!task) return;
 
+      let isNowCompleted = false;
       if (!task.frequency || task.frequency === 'once') {
         task.completed = !task.completed;
+        isNowCompleted = !!task.completed;
       } else {
         if (!task.completedDates) task.completedDates = [];
         const idx = task.completedDates.indexOf(dateStr);
-        if (idx === -1) task.completedDates.push(dateStr);
-        else task.completedDates.splice(idx, 1);
+        if (idx === -1) {
+          task.completedDates.push(dateStr);
+          isNowCompleted = true;
+        } else {
+          task.completedDates.splice(idx, 1);
+          isNowCompleted = false;
+        }
       }
 
       saveTasks();
       renderPlannerSpread();
       if (currentView === 'overview') renderTaskOverview();
       if (currentView === 'boss') renderBossSheet();
+
+      if (gcalSyncConfig.autoSync && task.gcal) {
+        syncSingleTaskOccurrenceCompletionToGCal(task, dateStr, isNowCompleted);
+      }
     }
 
     function deleteTask(id) {
@@ -2813,8 +2916,12 @@
       const autoToggle = document.getElementById('gcalAutoSyncToggle');
       if (autoToggle) autoToggle.checked = !!gcalSyncConfig.autoSync;
 
+      const driveToggle = document.getElementById('gdriveAutoSyncToggle');
+      if (driveToggle) driveToggle.checked = gcalSyncConfig.driveAutoSync !== false;
+
       const dot = document.getElementById('navGCalStatusDot');
       const navLabel = document.getElementById('navGCalBtnLabel');
+      const drivePill = document.getElementById('navDriveSyncPill');
       const badge = document.getElementById('gcalConnectionBadge');
       const connectedBox = document.getElementById('gcalConnectedControls');
       const statusText = document.getElementById('gcalLastSyncStatus');
@@ -2826,7 +2933,13 @@
 
       if (hasValidGCalToken()) {
         if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
-        if (navLabel) navLabel.innerText = gcalSyncConfig.autoSync ? 'GCal Auto-Sync ON' : 'GCal Connected';
+        if (navLabel) navLabel.innerText = 'Google Connected';
+        if (drivePill && gcalSyncConfig.driveAutoSync !== false) {
+          drivePill.classList.remove('hidden');
+          drivePill.innerText = gcalSyncConfig.driveLastSyncedAt ? `Drive ${gcalSyncConfig.driveLastSyncedAt}` : 'Drive Active';
+        } else if (drivePill) {
+          drivePill.classList.add('hidden');
+        }
         if (badge) {
           badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300';
           badge.innerText = 'Connected';
@@ -2834,15 +2947,17 @@
         if (connectedBox) connectedBox.classList.remove('hidden');
       } else if (gcalSyncConfig.clientId) {
         if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400';
-        if (navLabel) navLabel.innerText = 'Google Calendar Sync';
+        if (navLabel) navLabel.innerText = 'Google Cloud Sync';
+        if (drivePill) drivePill.classList.add('hidden');
         if (badge) {
           badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300';
           badge.innerText = 'Ready (Click Connect)';
         }
-        if (connectedBox && pulledGCalEvents.length > 0) connectedBox.classList.remove('hidden');
+        if (connectedBox && (pulledGCalEvents.length > 0 || gcalSyncConfig.driveLastSyncedAt)) connectedBox.classList.remove('hidden');
       } else {
         if (dot) dot.className = 'w-2 h-2 rounded-full bg-stone-400';
-        if (navLabel) navLabel.innerText = 'Google Calendar Sync';
+        if (navLabel) navLabel.innerText = 'Google Cloud Sync';
+        if (drivePill) drivePill.classList.add('hidden');
         if (badge) {
           badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-stone-200 text-stone-700';
           badge.innerText = 'Not Connected';
@@ -2850,8 +2965,20 @@
         if (connectedBox) connectedBox.classList.add('hidden');
       }
 
-      if (statusText && gcalSyncConfig.lastSyncedAt) {
-        statusText.innerText = `Last synced: ${gcalSyncConfig.lastSyncedAt} (${pulledGCalEvents.length} Google Calendar events cached)`;
+      if (statusText) {
+        const parts = [];
+        if (gcalSyncConfig.driveLastSyncedAt) parts.push(`Drive saved: ${gcalSyncConfig.driveLastSyncedAt}`);
+        if (gcalSyncConfig.lastSyncedAt) parts.push(`Calendar synced: ${gcalSyncConfig.lastSyncedAt} (${pulledGCalEvents.length} events)`);
+        statusText.innerText = parts.join(' • ');
+      }
+    }
+
+    function toggleGDriveAutoSync(isChecked) {
+      gcalSyncConfig.driveAutoSync = isChecked;
+      saveGCalConfig();
+      if (isChecked) {
+        if (!hasValidGCalToken()) connectGoogleCalendar();
+        else savePlannerStateToGoogleDrive(false);
       }
     }
 
@@ -2873,7 +3000,7 @@
 
         gcalTokenClient = google.accounts.oauth2.initTokenClient({
           client_id: clientId,
-          scope: 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly',
+          scope: 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/drive.appdata',
           callback: (tokenResponse) => {
             if (tokenResponse && tokenResponse.access_token) {
               gcalAccessToken = tokenResponse.access_token;
@@ -2893,11 +3020,240 @@
     async function connectGoogleCalendar() {
       try {
         const token = await ensureGCalAccessToken(true);
+        if (gcalSyncConfig.driveAutoSync !== false) {
+          await syncWithGoogleDriveOnConnect();
+        }
         await loadUserCalendarList(token);
         await pullGoogleCalendarEvents(true);
       } catch (err) {
-        alert(err.message || 'Could not connect to Google Calendar.');
+        alert(err.message || 'Could not connect to Google.');
       }
+    }
+
+    // --- GOOGLE DRIVE APPDATA CROSS-DEVICE AUTO-SYNC ---
+    const DRIVE_SYNC_FILENAME = 'academic_paper_planner_state_v4.json';
+
+    function buildFullPlannerStatePayload() {
+      return {
+        updatedAt: localStorage.getItem('paper_planner_local_updated_v4') || new Date().toISOString(),
+        version: 'v4',
+        availableStartYears,
+        activeStartYear,
+        plannerTasks,
+        schoolHolidays,
+        customRoles,
+        savedPeopleGroups,
+        dailyNotes,
+        categorySummaryNotes,
+        customMonthPhases
+      };
+    }
+
+    function applyRestoredPlannerState(data) {
+      if (Array.isArray(data.availableStartYears)) {
+        availableStartYears = data.availableStartYears;
+        localStorage.setItem('paper_planner_years_v3', JSON.stringify(availableStartYears));
+      }
+      if (typeof data.activeStartYear === 'number') {
+        activeStartYear = data.activeStartYear;
+        localStorage.setItem('paper_planner_active_year_v3', String(activeStartYear));
+      }
+      if (Array.isArray(data.plannerTasks)) {
+        plannerTasks = data.plannerTasks;
+        localStorage.setItem('paper_planner_tasks_v3', JSON.stringify(plannerTasks));
+      }
+      if (Array.isArray(data.schoolHolidays)) {
+        schoolHolidays = data.schoolHolidays;
+        localStorage.setItem('paper_planner_holidays_v3', JSON.stringify(schoolHolidays));
+      }
+      if (Array.isArray(data.customRoles)) {
+        customRoles = data.customRoles;
+        localStorage.setItem('paper_planner_roles_v3', JSON.stringify(customRoles));
+      }
+      if (Array.isArray(data.savedPeopleGroups)) {
+        savedPeopleGroups = data.savedPeopleGroups;
+        localStorage.setItem('paper_planner_people_v3', JSON.stringify(savedPeopleGroups));
+      }
+      if (data.dailyNotes && typeof data.dailyNotes === 'object') {
+        dailyNotes = data.dailyNotes;
+        localStorage.setItem('paper_planner_notes_v3', JSON.stringify(dailyNotes));
+      }
+      if (data.categorySummaryNotes && typeof data.categorySummaryNotes === 'object') {
+        categorySummaryNotes = data.categorySummaryNotes;
+        localStorage.setItem('paper_planner_cat_notes_v3', JSON.stringify(categorySummaryNotes));
+      }
+      if (data.customMonthPhases && typeof data.customMonthPhases === 'object') {
+        customMonthPhases = data.customMonthPhases;
+        localStorage.setItem('paper_planner_phases_v3', JSON.stringify(customMonthPhases));
+      }
+      if (data.updatedAt) {
+        localStorage.setItem('paper_planner_local_updated_v4', data.updatedAt);
+      }
+
+      ACADEMIC_YEAR_MONTHS = buildAcademicMonthsForStartYear(activeStartYear);
+      renderSchoolYearDropdown();
+      syncRoleAndPeopleDropdowns();
+      renderMonthTabs();
+      renderPlannerSpread();
+      if (currentView === 'overview') renderTaskOverview();
+      if (currentView === 'boss') renderBossSheet();
+    }
+
+    async function findGoogleDriveSyncFile(token) {
+      if (gcalSyncConfig.driveFileId) {
+        const checkRes = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(gcalSyncConfig.driveFileId)}?fields=id,modifiedTime,trashed`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (checkRes.ok) {
+          const meta = await checkRes.json();
+          if (meta && meta.id && !meta.trashed) return meta;
+        }
+        gcalSyncConfig.driveFileId = '';
+      }
+
+      const q = encodeURIComponent(`name='${DRIVE_SYNC_FILENAME}' and 'appDataFolder' in parents and trashed=false`);
+      const listRes = await fetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,name,modifiedTime)&orderBy=modifiedTime desc`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!listRes.ok) {
+        const errData = await listRes.json().catch(() => ({}));
+        throw new Error(errData.error?.message || 'Unable to access Google Drive App Data. Ensure Google Drive API is enabled in Google Cloud Console.');
+      }
+      const listData = await listRes.json();
+      if (listData.files && listData.files.length > 0) {
+        gcalSyncConfig.driveFileId = listData.files[0].id;
+        saveGCalConfig();
+        return listData.files[0];
+      }
+      return null;
+    }
+
+    async function savePlannerStateToGoogleDrive(interactive = false) {
+      const statusBadge = document.getElementById('gdriveSyncStatusBadge');
+      try {
+        if (statusBadge) statusBadge.innerText = 'Saving...';
+        const token = await ensureGCalAccessToken(interactive);
+        const existingFile = await findGoogleDriveSyncFile(token);
+        const payloadJson = JSON.stringify(buildFullPlannerStatePayload());
+
+        const boundary = 'planner_drive_boundary_' + Date.now();
+        const metadata = existingFile
+          ? { name: DRIVE_SYNC_FILENAME, mimeType: 'application/json' }
+          : { name: DRIVE_SYNC_FILENAME, parents: ['appDataFolder'], mimeType: 'application/json' };
+
+        const multipartBody =
+          `--${boundary}
+` +
+          `Content-Type: application/json; charset=UTF-8
+
+` +
+          `${JSON.stringify(metadata)}
+` +
+          `--${boundary}
+` +
+          `Content-Type: application/json; charset=UTF-8
+
+` +
+          `${payloadJson}
+` +
+          `--${boundary}--`;
+
+        const uploadUrl = existingFile
+          ? `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(existingFile.id)}?uploadType=multipart&fields=id,modifiedTime`
+          : `https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime`;
+
+        const uploadRes = await fetch(uploadUrl, {
+          method: existingFile ? 'PATCH' : 'POST',
+          headers: {
+            Authorization: `Bearer ${token}`,
+            'Content-Type': `multipart/related; boundary=${boundary}`
+          },
+          body: multipartBody
+        });
+
+        if (!uploadRes.ok) {
+          const errBody = await uploadRes.json().catch(() => ({}));
+          throw new Error(errBody.error?.message || 'Failed to save planner state to Google Drive.');
+        }
+
+        const savedMeta = await uploadRes.json();
+        if (savedMeta.id) gcalSyncConfig.driveFileId = savedMeta.id;
+        gcalSyncConfig.driveLastSyncedAt = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+        saveGCalConfig();
+        if (statusBadge) statusBadge.innerText = `Saved ${gcalSyncConfig.driveLastSyncedAt}`;
+        if (interactive) alert('All tasks, daily notes, holidays & roles saved to Google Drive!');
+      } catch (err) {
+        if (statusBadge) statusBadge.innerText = 'Drive Sync Paused';
+        if (interactive) alert(err.message || 'Could not save to Google Drive.');
+        else console.warn('Background Google Drive save skipped:', err.message);
+      }
+    }
+
+    async function loadPlannerStateFromGoogleDrive(interactive = false) {
+      const statusBadge = document.getElementById('gdriveSyncStatusBadge');
+      try {
+        if (statusBadge) statusBadge.innerText = 'Checking Drive...';
+        const token = await ensureGCalAccessToken(interactive);
+        const existingFile = await findGoogleDriveSyncFile(token);
+        if (!existingFile) {
+          if (interactive) alert('No saved planner data found in Google Drive yet. Saving your current planner now...');
+          await savePlannerStateToGoogleDrive(false);
+          return;
+        }
+
+        const dlRes = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(existingFile.id)}?alt=media`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!dlRes.ok) throw new Error('Could not download planner state from Google Drive.');
+        const cloudData = await dlRes.json();
+
+        applyRestoredPlannerState(cloudData);
+        gcalSyncConfig.driveLastSyncedAt = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+        saveGCalConfig();
+        if (statusBadge) statusBadge.innerText = `Loaded ${gcalSyncConfig.driveLastSyncedAt}`;
+        if (interactive) alert('Loaded latest planner data from Google Drive!');
+      } catch (err) {
+        if (statusBadge) statusBadge.innerText = 'Load Failed';
+        if (interactive) alert(err.message || 'Could not load from Google Drive.');
+      }
+    }
+
+    async function syncWithGoogleDriveOnConnect() {
+      try {
+        const token = await ensureGCalAccessToken(false);
+        const existingFile = await findGoogleDriveSyncFile(token);
+        if (!existingFile) {
+          await savePlannerStateToGoogleDrive(false);
+          return;
+        }
+        const dlRes = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(existingFile.id)}?alt=media`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (!dlRes.ok) return;
+        const cloudData = await dlRes.json();
+
+        const localUpdated = localStorage.getItem('paper_planner_local_updated_v4') || '';
+        const cloudUpdated = cloudData.updatedAt || '';
+
+        if (cloudUpdated && (!localUpdated || cloudUpdated > localUpdated)) {
+          applyRestoredPlannerState(cloudData);
+          gcalSyncConfig.driveLastSyncedAt = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+          saveGCalConfig();
+        } else {
+          await savePlannerStateToGoogleDrive(false);
+        }
+      } catch (e) {
+        console.warn('Initial Drive sync skipped:', e.message);
+      }
+    }
+
+    function scheduleGoogleDriveAutoSave() {
+      if (gcalSyncConfig.driveAutoSync === false) return;
+      if (!hasValidGCalToken()) return;
+      clearTimeout(driveSaveDebounceTimer);
+      driveSaveDebounceTimer = setTimeout(() => {
+        savePlannerStateToGoogleDrive(false);
+      }, 1500);
     }
 
     function disconnectGoogleCalendar() {
@@ -3043,7 +3399,7 @@
       return dt.toISOString();
     }
 
-    async function upsertSingleEventToGoogleCalendar(token, calId, eventKey, summary, dateStr, description, linkUrl, startTime = '', endTime = '') {
+    async function upsertSingleEventToGoogleCalendar(token, calId, eventKey, summary, dateStr, description, linkUrl, startTime = '', endTime = '', isCompleted = false) {
       const nextDayObj = parseLocalDate(dateStr);
       nextDayObj.setDate(nextDayObj.getDate() + 1);
       const endDateStr = formatDateISO(nextDayObj);
@@ -3067,18 +3423,27 @@
         endObj = { dateTime: buildLocalIsoDateTime(dateStr, effectiveEnd) };
       }
 
+      const finalSummary = isCompleted ? `✓ ${summary}` : summary;
+      const finalDescription = isCompleted
+        ? `Status: COMPLETED ✓\n\n${description}`.trim()
+        : description;
+
       const payload = {
-        summary: summary,
-        description: description,
+        summary: finalSummary,
+        description: finalDescription,
         start: startObj,
         end: endObj,
         extendedProperties: {
           private: {
             plannerOccKey: eventKey,
-            plannerTaskId: eventKey.split('::')[0]
+            plannerTaskId: eventKey.split('::')[0],
+            plannerCompleted: isCompleted ? 'true' : 'false'
           }
         }
       };
+      if (isCompleted) {
+        payload.colorId = '2'; // Sage Green in Google Calendar
+      }
       if (linkUrl) {
         payload.source = { title: 'Academic Paper Planner', url: linkUrl };
       }
@@ -3125,7 +3490,8 @@
             descParts.join('\n\n'),
             occ.link || '',
             occ.startTime || '',
-            occ.endTime || ''
+            occ.endTime || '',
+            !!occ.isCompleted
           );
         }
 
@@ -3133,6 +3499,105 @@
         saveGCalConfig();
       } catch (e) {
         console.warn('Auto-sync skipped (reconnect in Google Calendar Sync modal if token expired):', e.message);
+      }
+    }
+
+    async function syncSingleTaskOccurrenceCompletionToGCal(task, dateStr, isCompleted) {
+      try {
+        const token = await ensureGCalAccessToken(false);
+        const calId = encodeURIComponent(gcalSyncConfig.calendarId || 'primary');
+        let descParts = [];
+        if (task.person) descParts.push(`Person / Group: ${task.person}`);
+        if (task.link) descParts.push(`Link: ${task.link}`);
+        if (task.notes) descParts.push(task.notes);
+        const occKey = `${task.id}::${dateStr}`;
+
+        await upsertSingleEventToGoogleCalendar(
+          token,
+          calId,
+          occKey,
+          `[${task.role}] ${task.title}`,
+          dateStr,
+          descParts.join('\n\n'),
+          task.link || '',
+          task.startTime || '',
+          task.endTime || '',
+          isCompleted
+        );
+
+        gcalSyncConfig.lastSyncedAt = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+        saveGCalConfig();
+      } catch (e) {
+        console.warn('Completion sync skipped (reconnect Google Calendar if session expired):', e.message);
+      }
+    }
+
+    async function syncSingleDailyNoteToGoogleCalendar(dateStr, interactive = true) {
+      const noteText = (dailyNotes[dateStr] || '').trim();
+      if (!noteText) {
+        if (interactive) alert('There are no daily notes or links on this day to sync.');
+        return;
+      }
+      try {
+        const token = await ensureGCalAccessToken(interactive);
+        const calId = encodeURIComponent(gcalSyncConfig.calendarId || 'primary');
+        const niceDate = parseLocalDate(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        const urlMatch = noteText.match(/https?:\/\/[^\s]+/);
+
+        await upsertSingleEventToGoogleCalendar(
+          token,
+          calId,
+          `dailynote::${dateStr}`,
+          `[Daily Notes] ${niceDate}`,
+          dateStr,
+          noteText,
+          urlMatch ? urlMatch[0] : '',
+          '',
+          '',
+          false
+        );
+
+        gcalSyncConfig.lastSyncedAt = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+        saveGCalConfig();
+        if (interactive) {
+          alert(`Daily notes & links for ${niceDate} synced to Google Calendar!`);
+        }
+      } catch (err) {
+        if (interactive) alert(err.message || 'Could not sync daily note to Google Calendar.');
+      }
+    }
+
+    async function pushAllDailyNotesToGCal() {
+      const noteDates = Object.keys(dailyNotes).filter(d => (dailyNotes[d] || '').trim().length > 0).sort();
+      if (noteDates.length === 0) {
+        alert('No daily notes or links found to sync.');
+        return;
+      }
+      try {
+        const token = await ensureGCalAccessToken(true);
+        const calId = encodeURIComponent(gcalSyncConfig.calendarId || 'primary');
+        for (const dStr of noteDates) {
+          const noteText = dailyNotes[dStr].trim();
+          const niceDate = parseLocalDate(dStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+          const urlMatch = noteText.match(/https?:\/\/[^\s]+/);
+          await upsertSingleEventToGoogleCalendar(
+            token,
+            calId,
+            `dailynote::${dStr}`,
+            `[Daily Notes] ${niceDate}`,
+            dStr,
+            noteText,
+            urlMatch ? urlMatch[0] : '',
+            '',
+            '',
+            false
+          );
+        }
+        gcalSyncConfig.lastSyncedAt = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+        saveGCalConfig();
+        alert(`Synced ${noteDates.length} day(s) of Daily Notes & Links to Google Calendar!`);
+      } catch (err) {
+        alert(err.message || 'Could not sync daily notes to Google Calendar.');
       }
     }
 
@@ -3189,7 +3654,8 @@
             descParts.join('\n\n'),
             occ.link || '',
             occ.startTime || '',
-            occ.endTime || ''
+            occ.endTime || '',
+            !!occ.isCompleted
           );
         }
 
@@ -3199,6 +3665,108 @@
       } catch (err) {
         alert(err.message || 'Could not sync tasks to Google Calendar.');
       }
+    }
+
+    // --- JSON BACKUP & RESTORE ---
+    function openBackupModal() {
+      document.getElementById('backupModal').classList.remove('hidden');
+    }
+    function closeBackupModal() {
+      document.getElementById('backupModal').classList.add('hidden');
+    }
+
+    function downloadFullBackupJSON() {
+      const backupPayload = {
+        exportedAt: new Date().toISOString(),
+        version: 'v4',
+        availableStartYears,
+        activeStartYear,
+        plannerTasks,
+        schoolHolidays,
+        customRoles,
+        savedPeopleGroups,
+        dailyNotes,
+        categorySummaryNotes,
+        customMonthPhases
+      };
+      const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `academic_planner_backup_${formatDateISO(new Date())}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function handleRestoreBackupFile(event) {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const data = JSON.parse(e.target.result);
+          if (!data || (!Array.isArray(data.plannerTasks) && typeof data.dailyNotes !== 'object')) {
+            throw new Error('Invalid backup file structure.');
+          }
+          if (!confirm('Restore data from this backup file? This will replace your current planner tasks, daily notes, holidays, and roles in this browser.')) {
+            event.target.value = '';
+            return;
+          }
+
+          if (Array.isArray(data.availableStartYears)) {
+            availableStartYears = data.availableStartYears;
+            localStorage.setItem('paper_planner_years_v3', JSON.stringify(availableStartYears));
+          }
+          if (typeof data.activeStartYear === 'number') {
+            activeStartYear = data.activeStartYear;
+            localStorage.setItem('paper_planner_active_year_v3', String(activeStartYear));
+          }
+          if (Array.isArray(data.plannerTasks)) {
+            plannerTasks = data.plannerTasks;
+            saveTasks();
+          }
+          if (Array.isArray(data.schoolHolidays)) {
+            schoolHolidays = data.schoolHolidays;
+            saveHolidays();
+          }
+          if (Array.isArray(data.customRoles)) {
+            customRoles = data.customRoles;
+            saveRoles();
+          }
+          if (Array.isArray(data.savedPeopleGroups)) {
+            savedPeopleGroups = data.savedPeopleGroups;
+            savePeopleGroups();
+          }
+          if (data.dailyNotes && typeof data.dailyNotes === 'object') {
+            dailyNotes = data.dailyNotes;
+            saveNotes();
+          }
+          if (data.categorySummaryNotes && typeof data.categorySummaryNotes === 'object') {
+            categorySummaryNotes = data.categorySummaryNotes;
+            saveCategorySummaryNotes();
+          }
+          if (data.customMonthPhases && typeof data.customMonthPhases === 'object') {
+            customMonthPhases = data.customMonthPhases;
+            saveCustomMonthPhases();
+          }
+
+          ACADEMIC_YEAR_MONTHS = buildAcademicMonthsForStartYear(activeStartYear);
+          renderSchoolYearDropdown();
+          syncRoleAndPeopleDropdowns();
+          renderMonthTabs();
+          renderPlannerSpread();
+          if (currentView === 'overview') renderTaskOverview();
+          if (currentView === 'boss') renderBossSheet();
+          closeBackupModal();
+          alert('Planner backup restored successfully!');
+        } catch (err) {
+          alert('Could not restore backup file: ' + (err.message || 'Invalid JSON file.'));
+        }
+        event.target.value = '';
+      };
+      reader.readAsText(file);
     }
 
     // --- GOOGLE CALENDAR EXPORT (.ICS FROM TODAY FORWARD & DIRECT URL) ---
@@ -3235,6 +3803,7 @@
 
     function downloadICSFile(onlyMarkedGcal) {
       const fromTodayOnly = document.getElementById('exportFromTodayOnly').checked;
+      const includeDailyNotes = document.getElementById('exportIncludeDailyNotes')?.checked !== false;
       const todayISO = formatDateISO(new Date());
 
       const rangeStart = fromTodayOnly ? todayISO : `${activeStartYear}-07-01`;
@@ -3243,11 +3812,14 @@
 
       const allOcc = getOccurrencesForRange(rangeStart, rangeEnd);
       const filtered = onlyMarkedGcal ? allOcc.filter(t => t.gcal) : allOcc;
+      const noteDatesInRange = includeDailyNotes
+        ? Object.keys(dailyNotes).filter(d => d >= rangeStart && d <= rangeEnd && (dailyNotes[d] || '').trim().length > 0).sort()
+        : [];
 
-      if (filtered.length === 0) {
+      if (filtered.length === 0 && noteDatesInRange.length === 0) {
         alert(fromTodayOnly 
-          ? `No upcoming tasks found from today (${todayISO}) onward!` 
-          : 'No tasks found to export!');
+          ? `No upcoming tasks or notes found from today (${todayISO}) onward!` 
+          : 'No tasks or notes found to export!');
         return;
       }
 
@@ -3263,6 +3835,7 @@
         const nextObj = parseLocalDate(t.occurrenceDate);
         nextObj.setDate(nextObj.getDate() + 1);
         const dtEnd = formatDateISO(nextObj).replace(/-/g, '');
+        const donePrefix = t.isCompleted ? '✓ ' : '';
 
         ics.push('BEGIN:VEVENT');
         ics.push(`UID:planner-${t.id}-${dtStart}-${idx}@academicplanner.local`);
@@ -3277,7 +3850,7 @@
           ics.push(`DTSTART;VALUE=DATE:${dtStart}`);
           ics.push(`DTEND;VALUE=DATE:${dtEnd}`);
         }
-        ics.push(`SUMMARY:[${t.role}] ${t.title}`);
+        ics.push(`SUMMARY:${donePrefix}[${t.role}] ${t.title}`);
         
         let descParts = [];
         if (t.person) descParts.push(`Person / Group: ${t.person}`);
@@ -3289,6 +3862,24 @@
         if (t.link) {
           ics.push(`URL:${t.link}`);
         }
+        ics.push('END:VEVENT');
+      });
+
+      noteDatesInRange.forEach((dStr, idx) => {
+        const dtStart = dStr.replace(/-/g, '');
+        const nextObj = parseLocalDate(dStr);
+        nextObj.setDate(nextObj.getDate() + 1);
+        const dtEnd = formatDateISO(nextObj).replace(/-/g, '');
+        const niceDate = parseLocalDate(dStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+        const noteText = dailyNotes[dStr].trim();
+
+        ics.push('BEGIN:VEVENT');
+        ics.push(`UID:planner-note-${dtStart}-${idx}@academicplanner.local`);
+        ics.push(`DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').split('.')[0]}Z`);
+        ics.push(`DTSTART;VALUE=DATE:${dtStart}`);
+        ics.push(`DTEND;VALUE=DATE:${dtEnd}`);
+        ics.push(`SUMMARY:[Daily Notes] ${niceDate}`);
+        ics.push(`DESCRIPTION:${noteText.replace(/\r?\n/g, '\\n')}`);
         ics.push('END:VEVENT');
       });
 
