@@ -1162,7 +1162,7 @@
         try { customRoles = JSON.parse(savedRoles); } catch(e) { customRoles = [...DEFAULT_ROLES]; }
       } else {
         customRoles = [...DEFAULT_ROLES];
-        saveRoles();
+        localStorage.setItem('paper_planner_roles_v3', JSON.stringify(customRoles));
       }
 
       // People / Collaborating Groups
@@ -1171,7 +1171,7 @@
         try { savedPeopleGroups = JSON.parse(savedPeople); } catch(e) { savedPeopleGroups = [...DEFAULT_PEOPLE_GROUPS]; }
       } else {
         savedPeopleGroups = [...DEFAULT_PEOPLE_GROUPS];
-        savePeopleGroups();
+        localStorage.setItem('paper_planner_people_v3', JSON.stringify(savedPeopleGroups));
       }
 
       // Tasks (Migrate v2/v3 safely & backfill annualDefault/person)
@@ -1186,7 +1186,7 @@
         } catch(e) { plannerTasks = [...SEED_TASKS]; }
       } else {
         plannerTasks = [...SEED_TASKS];
-        saveTasks();
+        localStorage.setItem('paper_planner_tasks_v3', JSON.stringify(plannerTasks));
       }
 
       // Holidays
@@ -1195,7 +1195,7 @@
         try { schoolHolidays = JSON.parse(savedHolidays); } catch(e) { schoolHolidays = [...DEFAULT_HOLIDAYS]; }
       } else {
         schoolHolidays = [...DEFAULT_HOLIDAYS];
-        saveHolidays();
+        localStorage.setItem('paper_planner_holidays_v3', JSON.stringify(schoolHolidays));
       }
 
       // Daily Notes
@@ -2181,6 +2181,11 @@
     }
 
     function closeRolesModal() {
+      if (document.activeElement && typeof document.activeElement.blur === 'function') {
+        document.activeElement.blur();
+      }
+      saveRoles();
+      savePeopleGroups();
       document.getElementById('rolesModal').classList.add('hidden');
       syncRoleAndPeopleDropdowns();
       renderPlannerSpread();
@@ -2205,7 +2210,7 @@
         row.innerHTML = `
           <div class="flex items-center gap-1.5 flex-1 min-w-0">
             <span class="w-3.5 h-3.5 rounded-full ${styleObj.dot} border border-stone-400 shrink-0"></span>
-            <input type="text" value="${escapeHtml(role.name)}" onchange="renameRole('${role.id}', this.value)" class="flex-1 min-w-0 p-1 bg-stone-50 border border-stone-300 rounded font-medium text-stone-800 focus:outline-none focus:border-amber-700">
+            <input type="text" value="${escapeHtml(role.name)}" onblur="renameRole('${role.id}', this.value)" onchange="renameRole('${role.id}', this.value)" class="flex-1 min-w-0 p-1 bg-stone-50 border border-stone-300 rounded font-medium text-stone-800 focus:outline-none focus:border-amber-700">
           </div>
           <select onchange="recolorRole('${role.id}', this.value)" class="p-1 bg-stone-50 border border-stone-300 rounded text-[10px]">
             ${colorOptionsHtml}
@@ -3141,21 +3146,14 @@
           ? { name: DRIVE_SYNC_FILENAME, mimeType: 'application/json' }
           : { name: DRIVE_SYNC_FILENAME, parents: ['appDataFolder'], mimeType: 'application/json' };
 
+        const CRLF = '\r\n';
         const multipartBody =
-          `--${boundary}
-` +
-          `Content-Type: application/json; charset=UTF-8
-
-` +
-          `${JSON.stringify(metadata)}
-` +
-          `--${boundary}
-` +
-          `Content-Type: application/json; charset=UTF-8
-
-` +
-          `${payloadJson}
-` +
+          `--${boundary}${CRLF}` +
+          `Content-Type: application/json; charset=UTF-8${CRLF}${CRLF}` +
+          `${JSON.stringify(metadata)}${CRLF}` +
+          `--${boundary}${CRLF}` +
+          `Content-Type: application/json; charset=UTF-8${CRLF}${CRLF}` +
+          `${payloadJson}${CRLF}` +
           `--${boundary}--`;
 
         const uploadUrl = existingFile
@@ -3183,7 +3181,17 @@
         if (statusBadge) statusBadge.innerText = `Saved ${gcalSyncConfig.driveLastSyncedAt}`;
         if (interactive) alert('All tasks, daily notes, holidays & roles saved to Google Drive!');
       } catch (err) {
-        if (statusBadge) statusBadge.innerText = 'Drive Sync Paused';
+        if (statusBadge) {
+          statusBadge.innerText = 'Drive Error (Click Save)';
+          statusBadge.title = err.message || 'Drive error';
+        }
+        const drivePill = document.getElementById('navDriveSyncPill');
+        if (drivePill) {
+          drivePill.classList.remove('hidden');
+          drivePill.className = 'ml-1 px-1.5 py-0.2 rounded bg-rose-900 text-rose-100 border border-rose-500 text-[10px] font-semibold';
+          drivePill.innerText = 'Drive Error';
+          drivePill.title = err.message || 'Could not sync to Google Drive';
+        }
         if (interactive) alert(err.message || 'Could not save to Google Drive.');
         else console.warn('Background Google Drive save skipped:', err.message);
       }
