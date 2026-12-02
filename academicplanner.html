@@ -1,0 +1,3183 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-stone-200">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Academic Year Digital Paper Planner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,400&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            hand: ['Caveat', 'cursive'],
+            serif: ['Playfair Display', 'serif'],
+          },
+          colors: {
+            paper: {
+              50: '#fdfbf7',
+              100: '#f9f5ec',
+              200: '#f2ebdc',
+              300: '#e5dabf',
+              800: '#4a4238',
+              900: '#2c2720',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* Paper Texture Effect */
+    .paper-texture {
+      background-color: #fcf9f2;
+      background-image: radial-gradient(#e5dec9 0.75px, transparent 0.75px), radial-gradient(#e5dec9 0.75px, #fcf9f2 0.75px);
+      background-size: 30px 30px;
+      background-position: 0 0, 15px 15px;
+    }
+    
+    /* Notebook Lined Paper */
+    .notebook-lines {
+      background-color: #fcfaf5;
+      background-image: linear-gradient(to bottom, transparent 27px, #e2d8c3 28px);
+      background-size: 100% 28px;
+      line-height: 28px;
+    }
+
+    /* Subtle Weekend Shading */
+    .weekend-cell {
+      background-color: rgba(214, 211, 209, 0.35);
+      background-image: repeating-linear-gradient(
+        -45deg,
+        transparent,
+        transparent 6px,
+        rgba(168, 162, 158, 0.12) 6px,
+        rgba(168, 162, 158, 0.12) 12px
+      );
+    }
+
+    /* Holiday Cell Highlight */
+    .holiday-cell {
+      background-color: rgba(254, 226, 226, 0.45);
+    }
+
+    /* Central Binder Rings */
+    .binder-ring {
+      background: linear-gradient(90deg, #78716c 0%, #d6d3d1 50%, #44403c 100%);
+      box-shadow: 2px 4px 6px rgba(0,0,0,0.25), inset 0 1px 2px rgba(255,255,255,0.8);
+    }
+
+    .binder-hole {
+      background: #38322c;
+      box-shadow: inset 1px 1px 3px rgba(0,0,0,0.8);
+    }
+
+    /* Custom Scrollbar for Paper aesthetic */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #f2ebdc; }
+    ::-webkit-scrollbar-thumb { background: #c8bba3; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #a6967a; }
+
+    .paper-shadow {
+      box-shadow: 0 10px 25px -5px rgba(44, 39, 32, 0.15), 0 8px 10px -6px rgba(44, 39, 32, 0.1);
+    }
+
+    .handwriting {
+      font-family: 'Caveat', cursive;
+    }
+  </style>
+</head>
+
+<body class="h-full bg-stone-300 text-stone-800 flex flex-col min-h-screen selection:bg-amber-200">
+
+  <!-- TOP NAVIGATION BAR -->
+  <header class="bg-stone-800 text-stone-100 shadow-md border-b border-stone-700 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+      
+      <!-- Logo & School Year Selector -->
+      <div class="flex items-center space-x-3">
+        <div class="w-9 h-9 rounded-lg bg-amber-600 text-stone-100 flex items-center justify-center font-serif text-xl font-bold shadow-inner">
+          <i class="fa-solid fa-book-open"></i>
+        </div>
+        <div>
+          <h1 class="font-serif text-lg font-semibold tracking-wide flex flex-wrap items-center gap-2">
+            Academic Paper Planner
+            <!-- Multi-Year Selector -->
+            <div class="inline-flex items-center bg-stone-700 border border-stone-600 rounded px-1.5 py-0.5">
+              <select id="schoolYearSelect" onchange="handleSchoolYearChange(this.value)" class="bg-transparent text-xs font-sans font-semibold text-amber-200 focus:outline-none cursor-pointer">
+                <!-- Populated dynamically -->
+              </select>
+            </div>
+          </h1>
+          <p class="text-[11px] text-stone-400">School Work-Week Binder, Daily Notes & Executive Tracker</p>
+        </div>
+      </div>
+
+      <!-- Action Controls & Tabs -->
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="switchBinderView('planner')" id="btn-view-planner" class="px-3 py-1.5 text-xs font-medium rounded-lg transition-all bg-amber-600 text-white shadow">
+          <i class="fa-solid fa-book mr-1"></i> Planner
+        </button>
+        <button onclick="switchBinderView('overview')" id="btn-view-overview" class="px-3 py-1.5 text-xs font-medium text-stone-300 hover:text-white hover:bg-stone-700 rounded-lg transition-all">
+          <i class="fa-solid fa-table-list mr-1"></i> Task Overview & Rollover
+        </button>
+        <button onclick="switchBinderView('boss')" id="btn-view-boss" class="px-3 py-1.5 text-xs font-medium text-stone-300 hover:text-white hover:bg-stone-700 rounded-lg transition-all">
+          <i class="fa-solid fa-chart-pie mr-1"></i> Summary
+        </button>
+        <button onclick="openRolesModal()" class="px-3 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-emerald-200 border border-stone-600 rounded-lg transition-all flex items-center gap-1.5">
+          <i class="fa-solid fa-users-gear text-xs"></i> Roles & People
+        </button>
+        <button onclick="openHolidayModal()" class="px-3 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-rose-200 border border-stone-600 rounded-lg transition-all flex items-center gap-1.5">
+          <i class="fa-solid fa-umbrella-beach text-xs"></i> Holidays
+        </button>
+        <button onclick="openSyncGuideModal()" id="navGCalSyncBtn" class="px-3 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-amber-300 border border-stone-600 rounded-lg transition-all flex items-center gap-1.5">
+          <span id="navGCalStatusDot" class="w-2 h-2 rounded-full bg-stone-400"></span>
+          <i class="fa-brands fa-google text-xs"></i> <span id="navGCalBtnLabel">Google Calendar Sync</span>
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto p-2 sm:p-4 md:p-6 pr-6 sm:pr-10 flex flex-col justify-center">
+
+    <!-- BINDER CONTAINER -->
+    <div class="relative bg-stone-900 p-2 sm:p-4 rounded-3xl paper-shadow border-4 border-stone-800 transition-all">
+
+      <!-- BIGGER MONTH TABS (STAGGERED ALONG RIGHT EDGE) -->
+      <div id="monthTabsBar" class="absolute -right-6 sm:-right-9 top-6 bottom-6 flex flex-col justify-between gap-1 z-20 pointer-events-auto">
+        <!-- Populated dynamically by JS (JUL to JUN) -->
+      </div>
+
+      <!-- TWO-PAGE OPEN BOOK SPREAD -->
+      <div id="binderSpread" class="relative bg-stone-100 rounded-2xl overflow-hidden flex flex-col lg:flex-row min-h-[740px] shadow-2xl border border-stone-300">
+        
+        <!-- CENTRAL SPIRAL BINDER RINGS OVERLAY -->
+        <div class="hidden lg:flex absolute left-1/2 top-0 bottom-0 -translate-x-1/2 w-10 flex-col justify-between py-6 z-20 pointer-events-none">
+          <div class="flex items-center justify-between w-full"><div class="w-3 h-3 rounded-full binder-hole"></div><div class="w-12 h-3 rounded-full binder-ring -ml-1"></div><div class="w-3 h-3 rounded-full binder-hole"></div></div>
+          <div class="flex items-center justify-between w-full"><div class="w-3 h-3 rounded-full binder-hole"></div><div class="w-12 h-3 rounded-full binder-ring -ml-1"></div><div class="w-3 h-3 rounded-full binder-hole"></div></div>
+          <div class="flex items-center justify-between w-full"><div class="w-3 h-3 rounded-full binder-hole"></div><div class="w-12 h-3 rounded-full binder-ring -ml-1"></div><div class="w-3 h-3 rounded-full binder-hole"></div></div>
+          <div class="flex items-center justify-between w-full"><div class="w-3 h-3 rounded-full binder-hole"></div><div class="w-12 h-3 rounded-full binder-ring -ml-1"></div><div class="w-3 h-3 rounded-full binder-hole"></div></div>
+          <div class="flex items-center justify-between w-full"><div class="w-3 h-3 rounded-full binder-hole"></div><div class="w-12 h-3 rounded-full binder-ring -ml-1"></div><div class="w-3 h-3 rounded-full binder-hole"></div></div>
+          <div class="flex items-center justify-between w-full"><div class="w-3 h-3 rounded-full binder-hole"></div><div class="w-12 h-3 rounded-full binder-ring -ml-1"></div><div class="w-3 h-3 rounded-full binder-hole"></div></div>
+          <div class="flex items-center justify-between w-full"><div class="w-3 h-3 rounded-full binder-hole"></div><div class="w-12 h-3 rounded-full binder-ring -ml-1"></div><div class="w-3 h-3 rounded-full binder-hole"></div></div>
+          <div class="flex items-center justify-between w-full"><div class="w-3 h-3 rounded-full binder-hole"></div><div class="w-12 h-3 rounded-full binder-ring -ml-1"></div><div class="w-3 h-3 rounded-full binder-hole"></div></div>
+        </div>
+
+        <!-- ==================== LEFT PAGE: MONTHLY CALENDAR GRID ==================== -->
+        <div id="pageLeft" class="w-full lg:w-1/2 paper-texture p-4 sm:p-6 border-b lg:border-b-0 lg:border-r border-stone-300 flex flex-col justify-between relative">
+          
+          <div>
+            <!-- Page Header -->
+            <div class="flex items-center justify-between pb-3 border-b-2 border-stone-800">
+              <div>
+                <h2 id="leftMonthTitle" class="font-serif text-2xl sm:text-3xl font-bold text-stone-900 tracking-tight">July 2026</h2>
+                <div class="flex items-center gap-1 -mt-1 group">
+                  <span class="text-xs handwriting text-stone-500 text-lg font-semibold">Phase:</span>
+                  <input type="text" id="leftMonthPhaseInput" onchange="handleMonthPhaseChange(this.value)" title="Click to edit this month's phase" class="text-xs handwriting text-stone-700 text-lg font-semibold bg-transparent hover:bg-amber-100/60 focus:bg-white focus:outline-none focus:ring-1 focus:ring-amber-700 rounded px-1.5 py-0 w-56 sm:w-64 transition-colors" value="Year Setup & Audits">
+                  <i class="fa-solid fa-pen text-[9px] text-stone-400 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"></i>
+                </div>
+              </div>
+              <div class="text-right">
+                <span id="leftWorkDaysBadge" class="text-[10px] font-sans font-semibold bg-stone-200 text-stone-700 px-2 py-0.5 rounded block mb-0.5">22 School Days</span>
+                <span id="leftMonthCompletionBadge" class="text-base font-bold text-amber-800 font-serif">0% Complete</span>
+              </div>
+            </div>
+
+            <!-- Role & Person/Group Filter Bar -->
+            <div class="flex flex-wrap items-center justify-between py-2 border-b border-stone-200 gap-2">
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-stone-600">
+                <i class="fa-solid fa-filter text-stone-400"></i>
+                <select id="filterRoleSelect" onchange="renderPlannerSpread()" class="bg-stone-100 border border-stone-300 rounded px-2 py-0.5 text-[11px] focus:outline-none max-w-[140px]">
+                  <option value="ALL">All Roles</option>
+                </select>
+                <select id="filterPersonSelect" onchange="renderPlannerSpread()" class="bg-stone-100 border border-stone-300 rounded px-2 py-0.5 text-[11px] focus:outline-none max-w-[155px]">
+                  <option value="ALL">All People / Groups</option>
+                </select>
+              </div>
+              <div class="flex items-center gap-2.5">
+                <label id="toggleShowGCalWrapper" class="hidden inline-flex items-center gap-1 text-[11px] text-sky-900 bg-sky-100/90 border border-sky-300 px-2 py-0.5 rounded cursor-pointer font-medium" title="Show or hide events pulled from your live Google Calendar">
+                  <input type="checkbox" id="showPulledGCalCheckbox" checked onchange="renderPlannerSpread()" class="rounded text-sky-700">
+                  <i class="fa-brands fa-google text-[9px]"></i>
+                  <span>GCal Events</span>
+                </label>
+                <button onclick="jumpToToday()" class="text-[11px] font-semibold text-amber-800 hover:underline">
+                  Jump to Today
+                </button>
+              </div>
+            </div>
+
+            <!-- Calendar Days of Week (Highlighting School Week vs Weekend) -->
+            <div class="grid grid-cols-7 text-center text-[11px] font-bold py-1.5 border-b border-stone-300 bg-stone-200/40">
+              <div class="text-stone-400">SUN</div>
+              <div class="text-stone-800">MON</div>
+              <div class="text-stone-800">TUE</div>
+              <div class="text-stone-800">WED</div>
+              <div class="text-stone-800">THU</div>
+              <div class="text-stone-800">FRI</div>
+              <div class="text-stone-400">SAT</div>
+            </div>
+
+            <!-- Calendar Grid -->
+            <div id="calendarGrid" class="grid grid-cols-7 divide-x divide-y divide-stone-200/80 border-b border-l border-stone-200">
+              <!-- Rendered dynamically by JS -->
+            </div>
+          </div>
+
+          <!-- Dynamic Legend & Quick Add Trigger -->
+          <div class="pt-3 border-t border-stone-200/80 flex flex-wrap items-center justify-between text-xs gap-2">
+            <div id="dynamicLegendContainer" class="flex flex-wrap items-center gap-2 text-[10px]">
+              <!-- Rendered dynamically -->
+            </div>
+
+            <button onclick="openTaskModal()" class="px-3 py-1.5 bg-stone-800 hover:bg-stone-900 text-stone-100 rounded text-xs font-medium shadow-sm transition-all flex items-center gap-1.5 shrink-0">
+              <i class="fa-solid fa-pen text-[10px]"></i> Add Task
+            </button>
+          </div>
+
+        </div>
+
+
+        <!-- ==================== RIGHT PAGE: DAILY & UPCOMING EXECUTION ==================== -->
+        <div id="pageRight" class="w-full lg:w-1/2 paper-texture p-4 sm:p-6 flex flex-col justify-between relative">
+          
+          <div class="space-y-4">
+            <!-- Selected Date Header -->
+            <div class="flex items-center justify-between border-b-2 border-stone-800 pb-2">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span id="dayTypeBadge" class="text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">School Work Week</span>
+                  <span id="dailyNoteIndicator" class="hidden text-[10px] text-amber-800 font-semibold"><i class="fa-solid fa-note-sticky"></i> Has Notes</span>
+                </div>
+                <h3 id="rightSelectedDateText" class="font-serif text-xl font-bold text-stone-900 mt-0.5">July 15, 2026</h3>
+              </div>
+              <input type="date" id="dateSelectorInput" onchange="changeSelectedDate(this.value, true)" class="text-xs bg-stone-100 border border-stone-300 rounded px-2 py-1 focus:outline-none focus:ring-1 focus:ring-amber-700">
+            </div>
+
+            <!-- Holiday Banner -->
+            <div id="selectedHolidayBanner" class="hidden bg-rose-100/90 border border-rose-300 text-rose-900 px-3 py-2 rounded-lg text-xs flex items-center justify-between">
+              <div class="flex items-center gap-2 font-medium">
+                <i class="fa-solid fa-umbrella-beach text-rose-700"></i>
+                <span id="selectedHolidayName">School Holiday</span>
+              </div>
+              <span class="text-[10px] uppercase tracking-wider font-bold text-rose-700">Non-Work Day</span>
+            </div>
+
+            <!-- Pulled Live Google Calendar Events for Selected Day -->
+            <div id="rightGCalEventsSection" class="hidden bg-sky-50/90 border border-sky-300 rounded-lg p-2.5 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <h4 class="text-[11px] font-bold text-sky-950 uppercase tracking-wider flex items-center gap-1.5">
+                  <i class="fa-brands fa-google text-sky-700"></i> Google Calendar Events (<span id="rightGCalCalName">Primary</span>)
+                </h4>
+                <button onclick="pullGoogleCalendarEvents()" class="text-[10px] font-semibold text-sky-800 hover:underline flex items-center gap-1" title="Refresh from Google Calendar">
+                  <i class="fa-solid fa-arrows-rotate"></i> Refresh
+                </button>
+              </div>
+              <div id="rightGCalEventsList" class="space-y-1 max-h-[110px] overflow-y-auto pr-1 text-xs">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <!-- Daily Paper Tasks Checklist -->
+            <div class="space-y-2">
+              <div class="flex justify-between items-center">
+                <h4 class="text-xs font-bold text-stone-700 uppercase tracking-wider flex items-center gap-1.5">
+                  <i class="fa-solid fa-check-double text-amber-800"></i> Day's Tasks
+                </h4>
+                <div class="flex items-center gap-3">
+                  <span id="dailyCountBadge" class="text-xs handwriting text-stone-600 font-bold text-base">0/0 done</span>
+                  <button onclick="openTaskModal()" class="text-[11px] font-semibold text-amber-800 hover:underline">+ Add</button>
+                </div>
+              </div>
+
+              <div id="dailyChecklistContainer" class="space-y-2 min-h-[120px] max-h-[195px] overflow-y-auto pr-1">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <!-- Daily Scratchpad / Notes Section (With Edit vs Clickable Links View) -->
+            <div class="space-y-1.5 pt-2 border-t border-stone-200">
+              <div class="flex justify-between items-center">
+                <h4 class="text-xs font-bold text-stone-700 uppercase tracking-wider flex items-center gap-1.5">
+                  <i class="fa-solid fa-feather-pointed text-amber-800"></i> Daily Notes & Links
+                </h4>
+                <div class="flex items-center gap-2">
+                  <span id="noteSaveStatus" class="text-[10px] text-stone-400 italic">Auto-saved</span>
+                  <button id="toggleNoteEditBtn" onclick="toggleNoteEditMode()" class="text-[10px] font-semibold text-amber-800 bg-amber-100/80 hover:bg-amber-200/80 px-2 py-0.5 rounded border border-amber-300">
+                    Edit Text
+                  </button>
+                </div>
+              </div>
+              <!-- Rich Link Preview Mode -->
+              <div id="dailyNotesPreview" onclick="toggleNoteEditMode(true)" class="w-full min-h-[84px] max-h-[110px] overflow-y-auto px-3 py-1 text-xs text-stone-800 notebook-lines border border-stone-300 rounded-lg cursor-text whitespace-pre-wrap break-words"></div>
+              <!-- Raw Textarea Edit Mode -->
+              <textarea id="dailyNotesTextarea" oninput="handleDailyNoteInput()" onblur="toggleNoteEditMode(false)" placeholder="Paste links (https://...) or jot down meeting notes for this day..." class="hidden w-full h-[84px] px-3 py-0.5 text-xs text-stone-800 notebook-lines border border-amber-600 rounded-lg focus:outline-none focus:ring-1 focus:ring-amber-700 resize-none"></textarea>
+            </div>
+
+            <!-- Incoming Tasks Radar (Week vs Month Toggle) -->
+            <div class="space-y-2 pt-2 border-t border-stone-200">
+              <div class="flex items-center justify-between">
+                <h4 class="text-xs font-bold text-stone-700 uppercase tracking-wider flex items-center gap-1.5">
+                  <i class="fa-solid fa-binoculars text-amber-700"></i> Incoming Tasks
+                </h4>
+                <div class="flex bg-stone-200 p-0.5 rounded-md text-[10px] font-semibold">
+                  <button id="btnRadarWeek" onclick="setRadarScope('week')" class="px-2 py-0.5 rounded bg-white text-stone-900 shadow-sm">Next 7 Days</button>
+                  <button id="btnRadarMonth" onclick="setRadarScope('month')" class="px-2 py-0.5 rounded text-stone-600 hover:text-stone-900">Rest of Month</button>
+                </div>
+              </div>
+              <div id="incomingTasksContainer" class="space-y-1.5 max-h-[120px] overflow-y-auto pr-1">
+                <!-- Populated dynamically -->
+              </div>
+            </div>
+
+            <!-- Monthly Goal Progress -->
+            <div class="bg-stone-200/50 p-2.5 rounded-xl border border-stone-300 space-y-1.5">
+              <div class="flex justify-between items-center text-xs">
+                <span class="font-bold text-stone-800 font-serif">Monthly Completion Progress</span>
+                <span id="goalPctText" class="handwriting text-lg text-amber-900 font-bold leading-none">0% Achieved</span>
+              </div>
+              <div class="w-full bg-stone-300 h-2.5 rounded-full overflow-hidden p-0.5 border border-stone-400">
+                <div id="goalProgressBar" class="bg-amber-800 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Footer Stamp -->
+          <div class="pt-3 border-t border-stone-200 flex justify-between items-center text-[11px] text-stone-400 font-serif italic">
+            <span>Academic Planner Binder</span>
+            <span id="footerYearRef">Ref: 2026-2027-SCH</span>
+          </div>
+
+        </div>
+
+      </div>
+
+      <!-- ==================== TASK OVERVIEW & YEAR ROLLOVER SPREAD ==================== -->
+      <div id="overviewBinderSpread" class="hidden bg-stone-100 rounded-2xl p-5 sm:p-6 paper-texture shadow-2xl border border-stone-300 space-y-5 min-h-[740px]">
+        
+        <!-- Header & 1-Click Rollover Bar -->
+        <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center border-b-2 border-stone-800 pb-4 gap-3">
+          <div>
+            <h2 id="overviewSheetTitle" class="font-serif text-2xl font-bold text-stone-900">Task Overview & Annual Rollover</h2>
+            <p class="text-xs text-stone-600">Adjust task start/end dates inline, filter by role or collaborator, and roll forward annual default tasks.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="openTaskModal()" class="px-3.5 py-2 bg-stone-800 hover:bg-stone-900 text-white rounded-lg text-xs font-medium shadow transition-all flex items-center gap-1.5">
+              <i class="fa-solid fa-plus"></i> New Task
+            </button>
+            <button onclick="rollForwardAnnualTasks()" id="btnRollForwardAnnual" class="px-3.5 py-2 bg-emerald-800 hover:bg-emerald-900 text-white rounded-lg text-xs font-medium shadow transition-all flex items-center gap-1.5">
+              <i class="fa-solid fa-forward-step"></i> Roll Forward Annual Tasks
+            </button>
+          </div>
+        </div>
+
+        <!-- Search & Filter Controls -->
+        <div class="bg-stone-200/70 p-3 rounded-xl border border-stone-300 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div class="flex flex-wrap items-center gap-2 flex-1 min-w-[260px]">
+            <div class="relative flex-1 min-w-[180px]">
+              <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-2.5 text-stone-400"></i>
+              <input type="text" id="overviewSearchInput" oninput="renderTaskOverview()" placeholder="Search tasks, notes, or tags..." class="w-full pl-8 pr-3 py-1.5 bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-amber-700">
+            </div>
+
+            <select id="overviewScopeSelect" onchange="renderTaskOverview()" class="bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 font-medium text-stone-800 focus:outline-none">
+              <option value="ACTIVE_YEAR">Active School Year</option>
+              <option value="ALL_YEARS">All Saved School Years</option>
+            </select>
+
+            <select id="overviewRoleFilter" onchange="renderTaskOverview()" class="bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-stone-800 focus:outline-none">
+              <option value="ALL">All Roles</option>
+            </select>
+
+            <select id="overviewPersonFilter" onchange="renderTaskOverview()" class="bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-stone-800 focus:outline-none">
+              <option value="ALL">All People / Groups</option>
+            </select>
+          </div>
+
+          <div class="flex items-center gap-3 text-[11px] font-semibold text-stone-700">
+            <span id="overviewCountSummary">0 Tasks Listed</span>
+            <span class="text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300" id="overviewAnnualCountSummary">0 Annual Defaults</span>
+          </div>
+        </div>
+
+        <!-- Master Tasks Table -->
+        <div class="bg-white rounded-xl border border-stone-300 shadow-sm overflow-x-auto max-h-[540px] overflow-y-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead class="bg-stone-800 text-stone-100 sticky top-0 z-10 text-[11px] uppercase tracking-wider">
+              <tr>
+                <th class="py-2.5 px-3 font-semibold">Task & Role</th>
+                <th class="py-2.5 px-3 font-semibold">Person / Group</th>
+                <th class="py-2.5 px-3 font-semibold">Repeat</th>
+                <th class="py-2.5 px-3 font-semibold">Start Date</th>
+                <th class="py-2.5 px-3 font-semibold">End / Repeat Until</th>
+                <th class="py-2.5 px-3 font-semibold text-center" title="Include when rolling forward to next school year">Annual Default</th>
+                <th class="py-2.5 px-3 font-semibold text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="overviewTableBody" class="divide-y divide-stone-200">
+              <!-- Populated dynamically -->
+            </tbody>
+          </table>
+        </div>
+
+      </div>
+
+      <!-- ==================== EXECUTIVE SUMMARY SPREAD (ALT VIEW) ==================== -->
+      <div id="bossBinderSpread" class="hidden bg-stone-100 rounded-2xl p-6 paper-texture shadow-2xl border border-stone-300 space-y-6">
+        
+        <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center border-b-2 border-stone-800 pb-4 gap-2">
+          <div>
+            <h2 id="bossSheetTitle" class="font-serif text-2xl font-bold text-stone-900">School Year Executive Summary Sheet</h2>
+            <p class="text-xs text-stone-600">Add category status notes below — they automatically format into your leadership briefing</p>
+          </div>
+          <button onclick="copyBossBriefing()" class="px-3.5 py-2 bg-amber-800 hover:bg-amber-900 text-white rounded-lg text-xs font-medium shadow transition-all flex items-center gap-2">
+            <i class="fa-regular fa-copy"></i> Copy Briefing for Email
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          
+          <!-- Role Progress Breakdown + Category Status Notes -->
+          <div class="md:col-span-2 space-y-4">
+            <h3 class="font-serif text-lg font-bold text-stone-800 border-b border-stone-300 pb-1">
+              Deliverables Progress & Category Status Notes
+            </h3>
+
+            <div id="bossRoleBreakdownList" class="space-y-3">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+
+          <!-- Overall Stats Card & Generated Email Briefing -->
+          <div class="bg-stone-200/70 p-4 rounded-xl border border-stone-300 space-y-4 flex flex-col">
+            <h3 class="font-serif text-base font-bold text-stone-900">Academic Year Stats</h3>
+            
+            <div class="space-y-3 text-xs">
+              <div class="flex justify-between pb-1 border-b border-stone-300">
+                <span class="text-stone-600">Total Scheduled Occurrences:</span>
+                <span id="statTotalItems" class="font-bold text-stone-900">0</span>
+              </div>
+              <div class="flex justify-between pb-1 border-b border-stone-300">
+                <span class="text-stone-600">Completed Deliverables:</span>
+                <span id="statCompletedItems" class="font-bold text-emerald-800">0</span>
+              </div>
+              <div class="flex justify-between pb-1 border-b border-stone-300">
+                <span class="text-stone-600">Google Calendar Marked:</span>
+                <span id="statGCalItems" class="font-bold text-amber-800">0</span>
+              </div>
+            </div>
+
+            <div class="pt-2 flex-1 flex flex-col">
+              <label class="block text-[11px] font-bold text-stone-600 mb-1">Generated Leadership Email Briefing:</label>
+              <textarea id="bossBriefTextarea" readonly class="w-full flex-1 min-h-[240px] text-xs p-2.5 bg-stone-50 border border-stone-300 rounded font-mono text-stone-700 resize-none focus:outline-none"></textarea>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </main>
+
+
+  <!-- ==================== ADD / EDIT TASK MODAL ==================== -->
+  <div id="taskModal" class="fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-stone-50 rounded-2xl max-w-md w-full p-6 paper-shadow border border-stone-300 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b border-stone-300 pb-2">
+        <h3 id="taskModalTitle" class="font-serif text-lg font-bold text-stone-900">Write New Planner Task</h3>
+        <button onclick="closeTaskModal()" class="text-stone-400 hover:text-stone-700">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <form onsubmit="handleTaskSubmit(event)" class="space-y-3 text-xs">
+        <input type="hidden" id="editTaskId" value="">
+        
+        <div>
+          <label class="block font-bold text-stone-700 mb-1">Task Title</label>
+          <input type="text" id="inputTitle" required placeholder="e.g., Submit CALPADS Fall 1 Certification" class="w-full p-2.5 bg-white border border-stone-300 rounded-lg focus:ring-1 focus:ring-amber-800 focus:outline-none">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-stone-700 mb-1">Role / Category</label>
+            <select id="inputRole" class="w-full p-2.5 bg-white border border-stone-300 rounded-lg focus:outline-none">
+              <!-- Populated dynamically -->
+            </select>
+          </div>
+
+          <div>
+            <label class="block font-bold text-stone-700 mb-1">Person / Collaborating Group</label>
+            <select id="inputPersonSelect" onchange="handleTaskPersonSelectChange(this.value)" class="w-full p-2.5 bg-white border border-stone-300 rounded-lg focus:outline-none cursor-pointer">
+              <option value="">-- None / Unassigned --</option>
+              <!-- Populated dynamically -->
+            </select>
+            <input type="text" id="inputPersonCustom" placeholder="Type new person or group name..." class="hidden mt-1.5 w-full p-2 bg-amber-50/70 border border-amber-400 rounded-lg focus:outline-none">
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-stone-700 mb-1">Custom Tags (comma separated)</label>
+          <input type="text" id="inputTags" placeholder="e.g., census, urgent, audit" class="w-full p-2.5 bg-white border border-stone-300 rounded-lg focus:outline-none">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-stone-700 mb-1">Start / Due Date</label>
+            <input type="date" id="inputDate" required class="w-full p-2.5 bg-white border border-stone-300 rounded-lg focus:outline-none">
+          </div>
+
+          <div>
+            <label class="block font-bold text-stone-700 mb-1">Repeat Frequency</label>
+            <select id="inputFrequency" onchange="toggleRepeatOptions()" class="w-full p-2.5 bg-white border border-stone-300 rounded-lg focus:outline-none">
+              <option value="once">One-Time Task</option>
+              <option value="weekly">Weekly (Every week)</option>
+              <option value="biweekly">Bi-Weekly (Every 2 weeks)</option>
+              <option value="monthly">Monthly (Same day)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Repeat End Date & School-Day Skip Option -->
+        <div id="repeatOptionsBox" class="hidden bg-amber-50/70 p-2.5 rounded-lg border border-amber-200 space-y-2">
+          <div>
+            <label class="block font-bold text-stone-700 mb-1">Repeat Until</label>
+            <input type="date" id="inputRepeatEnd" class="w-full p-2 bg-white border border-stone-300 rounded focus:outline-none">
+          </div>
+          <label class="flex items-center gap-2 text-stone-700 cursor-pointer">
+            <input type="checkbox" id="inputSkipHolidays" checked class="rounded text-amber-800">
+            <span>Skip school holidays & weekends automatically</span>
+          </label>
+        </div>
+
+        <div>
+          <label class="block font-bold text-stone-700 mb-1">Paste Link / URL (Optional)</label>
+          <input type="url" id="inputTaskLink" placeholder="https://docs.google.com/..." class="w-full p-2 bg-white border border-stone-300 rounded-lg focus:outline-none">
+        </div>
+
+        <div>
+          <label class="block font-bold text-stone-700 mb-1">Task Notes (Paste links or details)</label>
+          <textarea id="inputTaskNotes" rows="2" placeholder="Paste additional URLs or checklist details..." class="w-full p-2 bg-white border border-stone-300 rounded-lg focus:outline-none resize-none"></textarea>
+        </div>
+
+        <div class="pt-1 flex flex-wrap items-center justify-between gap-2">
+          <label class="flex items-center gap-2 text-stone-700 font-medium cursor-pointer">
+            <input type="checkbox" id="inputGCal" checked class="rounded text-amber-800">
+            <span>Include in Google Calendar Export</span>
+          </label>
+          <label class="flex items-center gap-2 text-emerald-900 font-semibold cursor-pointer">
+            <input type="checkbox" id="inputAnnualDefault" checked class="rounded text-emerald-800">
+            <span>Annual Default (Roll Over)</span>
+          </label>
+        </div>
+
+        <div class="pt-3 border-t border-stone-300 flex justify-end gap-2">
+          <button type="button" onclick="closeTaskModal()" class="px-4 py-2 bg-stone-200 text-stone-700 rounded-lg font-medium">Cancel</button>
+          <button type="submit" class="px-4 py-2 bg-amber-800 hover:bg-amber-900 text-white rounded-lg font-medium shadow">Save Task</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+
+  <!-- ==================== CUSTOMIZE ROLES & PEOPLE MODAL ==================== -->
+  <div id="rolesModal" class="fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-stone-50 rounded-2xl max-w-2xl w-full p-6 paper-shadow border border-stone-300 space-y-4 max-h-[88vh] flex flex-col">
+      <div class="flex justify-between items-center border-b border-stone-300 pb-2">
+        <h3 class="font-serif text-lg font-bold text-stone-900 flex items-center gap-2">
+          <i class="fa-solid fa-users-gear text-emerald-700"></i> Manage Roles & Collaborating People / Groups
+        </h3>
+        <button onclick="closeRolesModal()" class="text-stone-400 hover:text-stone-700">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 flex-1 overflow-y-auto pr-1">
+        
+        <!-- Left Column: Roles & Categories -->
+        <div class="space-y-3 flex flex-col">
+          <h4 class="font-serif font-bold text-sm text-stone-800 border-b border-stone-200 pb-1">Roles & Categories</h4>
+          <form onsubmit="handleAddRole(event)" class="flex flex-wrap gap-1.5 text-xs bg-stone-100 p-2.5 rounded-lg border border-stone-200">
+            <input type="text" id="newRoleNameInput" required placeholder="New Role Name..." class="flex-1 min-w-[120px] p-1.5 bg-white border border-stone-300 rounded">
+            <select id="newRoleColorInput" class="p-1.5 bg-white border border-stone-300 rounded">
+              <option value="sage">Sage Green</option>
+              <option value="rose">Soft Rose</option>
+              <option value="amber">Warm Amber</option>
+              <option value="blue">Sky Blue</option>
+              <option value="purple">Lavender</option>
+              <option value="teal">Mint Teal</option>
+            </select>
+            <button type="submit" class="bg-emerald-800 hover:bg-emerald-900 text-white font-medium rounded px-2.5 py-1.5 shrink-0">Add</button>
+          </form>
+
+          <div id="rolesListContainer" class="flex-1 overflow-y-auto space-y-1.5 text-xs">
+            <!-- Populated dynamically -->
+          </div>
+          <button onclick="resetDefaultRoles()" class="text-[11px] text-stone-500 hover:text-stone-800 underline self-start">Restore Default Roles</button>
+        </div>
+
+        <!-- Right Column: Saved People & Collaborating Groups -->
+        <div class="space-y-3 flex flex-col md:border-l md:border-stone-200 md:pl-4">
+          <h4 class="font-serif font-bold text-sm text-stone-800 border-b border-stone-200 pb-1">People & Collaborating Groups</h4>
+          <form onsubmit="handleAddPersonGroup(event)" class="flex gap-1.5 text-xs bg-stone-100 p-2.5 rounded-lg border border-stone-200">
+            <input type="text" id="newPersonNameInput" required placeholder="e.g., Site Principals, Counseling..." class="flex-1 p-1.5 bg-white border border-stone-300 rounded">
+            <button type="submit" class="bg-amber-800 hover:bg-amber-900 text-white font-medium rounded px-2.5 py-1.5 shrink-0">Add</button>
+          </form>
+
+          <div id="peopleListContainer" class="flex-1 overflow-y-auto space-y-1.5 text-xs">
+            <!-- Populated dynamically -->
+          </div>
+          <button onclick="resetDefaultPeople()" class="text-[11px] text-stone-500 hover:text-stone-800 underline self-start">Restore Default Groups</button>
+        </div>
+
+      </div>
+
+      <div class="pt-2 border-t border-stone-300 flex justify-end items-center">
+        <button onclick="closeRolesModal()" class="px-4 py-1.5 bg-stone-800 text-white rounded-lg text-xs font-medium">Done</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ==================== SCHOOL HOLIDAYS & BREAKS MODAL ==================== -->
+  <div id="holidayModal" class="fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-stone-50 rounded-2xl max-w-2xl w-full p-6 paper-shadow border border-stone-300 space-y-4 max-h-[90vh] flex flex-col">
+      <div class="flex flex-wrap justify-between items-center border-b border-stone-300 pb-2 gap-2">
+        <h3 class="font-serif text-lg font-bold text-stone-900 flex items-center gap-2">
+          <i class="fa-solid fa-umbrella-beach text-rose-700"></i> School Holidays & Non-Work Days
+        </h3>
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="generateFederalHolidaysForActiveYear()" class="px-2.5 py-1 bg-emerald-800 hover:bg-emerald-900 text-white rounded text-[11px] font-medium shadow-sm flex items-center gap-1" title="Auto-calculate US Federal/School holidays for the selected school year">
+            <i class="fa-solid fa-wand-magic-sparkles"></i> Auto-Fill <span id="holAutoFillYearLabel">2026-2027</span> Holidays
+          </button>
+          <button onclick="closeHolidayModal()" class="text-stone-400 hover:text-stone-700 p-1">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Single Day OR Multi-Day Break Range Form -->
+      <form onsubmit="handleAddHolidayRange(event)" class="bg-stone-100 p-3 rounded-lg border border-stone-200 space-y-2 text-xs">
+        <div class="flex items-center justify-between">
+          <span class="font-bold text-stone-700">Add Single Holiday or Multi-Day Break (Weekends skipped automatically)</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+          <div>
+            <label class="block text-[10px] text-stone-500 mb-0.5">Start Date</label>
+            <input type="date" id="holStartDateInput" required class="w-full p-1.5 bg-white border border-stone-300 rounded">
+          </div>
+          <div>
+            <label class="block text-[10px] text-stone-500 mb-0.5">End Date (Optional)</label>
+            <input type="date" id="holEndDateInput" class="w-full p-1.5 bg-white border border-stone-300 rounded" title="Leave blank for a 1-day holiday, or select end date for Winter/Spring Break">
+          </div>
+          <div>
+            <label class="block text-[10px] text-stone-500 mb-0.5">Holiday / Break Name</label>
+            <input type="text" id="holNameInput" required placeholder="e.g., Spring Break" class="w-full p-1.5 bg-white border border-stone-300 rounded">
+          </div>
+          <div class="flex items-end">
+            <button type="submit" class="w-full bg-rose-800 hover:bg-rose-900 text-white font-medium rounded px-3 py-1.5">Add Day(s)</button>
+          </div>
+        </div>
+      </form>
+
+      <!-- Bulk Paste Section -->
+      <details class="bg-amber-50/70 border border-amber-200 rounded-lg p-2.5 text-xs">
+        <summary class="font-bold text-amber-950 cursor-pointer select-none flex items-center gap-1.5">
+          <i class="fa-solid fa-paste text-amber-800"></i> Bulk Paste Dates from District Calendar (CSV / Text)
+        </summary>
+        <div class="mt-2 space-y-2">
+          <p class="text-[11px] text-stone-600">Paste one per line as <code>YYYY-MM-DD, Holiday Name</code> or <code>MM/DD/YYYY - Holiday Name</code>:</p>
+          <textarea id="holBulkPasteInput" rows="3" placeholder="2027-09-06, Labor Day&#10;11/11/2027 - Veterans Day&#10;2027-11-24, Thanksgiving Break" class="w-full p-2 bg-white border border-stone-300 rounded font-mono text-[11px] focus:outline-none"></textarea>
+          <div class="flex justify-end">
+            <button type="button" onclick="handleBulkPasteHolidays()" class="px-3 py-1 bg-amber-800 hover:bg-amber-900 text-white rounded font-medium text-[11px]">Import Pasted Dates</button>
+          </div>
+        </div>
+      </details>
+
+      <div id="holidayListContainer" class="flex-1 overflow-y-auto space-y-1.5 pr-1 text-xs min-h-[160px]">
+        <!-- Populated dynamically -->
+      </div>
+
+      <div class="pt-2 border-t border-stone-300 flex justify-between items-center">
+        <button onclick="resetDefaultHolidays()" class="text-[11px] text-stone-500 hover:text-stone-800 underline">Restore Default Holidays</button>
+        <button onclick="closeHolidayModal()" class="px-4 py-1.5 bg-stone-800 text-white rounded-lg text-xs font-medium">Done</button>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ==================== GOOGLE CALENDAR LIVE 2-WAY SYNC & EXPORT MODAL ==================== -->
+  <div id="syncGuideModal" class="fixed inset-0 bg-stone-900/70 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-stone-50 rounded-2xl max-w-2xl w-full p-6 paper-shadow border border-stone-300 space-y-4 max-h-[92vh] overflow-y-auto">
+      <div class="flex justify-between items-center border-b border-stone-300 pb-3">
+        <h3 class="font-serif text-xl font-bold text-stone-900 flex items-center gap-2">
+          <i class="fa-brands fa-google text-amber-800"></i> Live Google Calendar 2-Way Sync & Export
+        </h3>
+        <button onclick="closeSyncGuideModal()" class="text-stone-400 hover:text-stone-700">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- LIVE GOOGLE CALENDAR CONNECTION CARD -->
+      <div class="bg-sky-50 border border-sky-300 rounded-xl p-4 space-y-3 text-xs">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h4 class="font-serif font-bold text-sm text-sky-950 flex items-center gap-1.5">
+              <i class="fa-solid fa-cloud-arrow-up text-sky-700"></i> Live Google Calendar Connection (2-Way)
+            </h4>
+            <p class="text-[11px] text-stone-600">Pull your real Google Calendar events into the planner and auto-push new/edited tasks back.</p>
+          </div>
+          <span id="gcalConnectionBadge" class="px-2.5 py-1 rounded-full text-[10px] font-bold bg-stone-200 text-stone-700">Not Connected</span>
+        </div>
+
+        <!-- Client ID Input (Safe public OAuth Client ID, stored only in browser localStorage) -->
+        <div class="bg-white p-3 rounded-lg border border-sky-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="font-bold text-stone-800">Google OAuth Web Client ID</label>
+            <button type="button" onclick="document.getElementById('gcalSetupHelp').classList.toggle('hidden')" class="text-[11px] text-sky-800 hover:underline font-medium">
+              How to get a Client ID (2 mins)
+            </button>
+          </div>
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input type="text" id="gcalClientIdInput" onchange="saveGCalClientId(this.value)" placeholder="1234567890-abcxyz.apps.googleusercontent.com" class="flex-1 p-2 bg-stone-50 border border-stone-300 rounded font-mono text-[11px] focus:outline-none focus:border-sky-700">
+            <button type="button" id="btnConnectGCal" onclick="connectGoogleCalendar()" class="px-3.5 py-2 bg-sky-800 hover:bg-sky-900 text-white rounded-lg font-medium shadow-sm flex items-center justify-center gap-1.5 shrink-0">
+              <i class="fa-brands fa-google"></i> Connect & Pull Calendar
+            </button>
+          </div>
+
+          <!-- Collapsible Quick Setup Instructions -->
+          <div id="gcalSetupHelp" class="hidden bg-stone-100 p-2.5 rounded border border-stone-300 text-[11px] text-stone-700 space-y-1">
+            <p class="font-bold text-stone-900">One-Time Google Cloud Setup (Free &amp; Secure):</p>
+            <ol class="list-decimal list-inside space-y-0.5">
+              <li>Open <strong>console.cloud.google.com</strong> &rarr; Create a project &rarr; Enable <strong>Google Calendar API</strong>.</li>
+              <li>Go to <strong>Google Auth platform &rarr; Branding &amp; Audience</strong> (choose <em>Internal</em> for your school Google Workspace, or <em>External</em> + add your email as Test User).</li>
+              <li>Go to <strong>Clients &rarr; Create Client &rarr; Web application</strong>. Add the URL where you host this planner (e.g., <code>https://yourname.github.io</code> or <code>http://localhost:8080</code>) under <strong>Authorized JavaScript origins</strong>.</li>
+              <li>Copy the <strong>Client ID</strong> (never use a Client Secret in HTML) and paste it above.</li>
+            </ol>
+          </div>
+        </div>
+
+        <!-- Connected Controls: Calendar Picker, Pull Now, Auto-Sync Toggle, Push Future Tasks -->
+        <div id="gcalConnectedControls" class="hidden space-y-2.5 pt-1">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-bold text-stone-700 mb-1">Target Google Calendar</label>
+              <select id="gcalTargetCalendarSelect" onchange="handleTargetCalendarChange(this.value)" class="w-full p-2 bg-white border border-stone-300 rounded-lg focus:outline-none">
+                <option value="primary">Primary Calendar</option>
+              </select>
+            </div>
+            <div class="flex items-end gap-2">
+              <button type="button" onclick="pullGoogleCalendarEvents(true)" class="flex-1 px-3 py-2 bg-white hover:bg-sky-100 text-sky-900 border border-sky-300 rounded-lg font-semibold flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-cloud-arrow-down"></i> Pull Events Now
+              </button>
+              <button type="button" onclick="disconnectGoogleCalendar()" class="px-2.5 py-2 bg-stone-200 hover:bg-rose-100 text-stone-700 hover:text-rose-800 rounded-lg font-medium" title="Disconnect Google Calendar">
+                <i class="fa-solid fa-link-slash"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Auto-Sync Toggle -->
+          <div class="bg-white p-2.5 rounded-lg border border-sky-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <label class="flex items-center gap-2 font-semibold text-stone-800 cursor-pointer">
+              <input type="checkbox" id="gcalAutoSyncToggle" onchange="toggleGCalAutoSync(this.checked)" class="rounded text-sky-800 w-4 h-4">
+              <span>Auto-sync future added/edited tasks &amp; holidays to Google Calendar</span>
+            </label>
+            <button type="button" onclick="pushAllFutureTasksToGCal()" class="px-2.5 py-1 bg-emerald-800 hover:bg-emerald-900 text-white rounded text-[11px] font-medium shrink-0">
+              Sync Future Tasks Now
+            </button>
+          </div>
+          <p id="gcalLastSyncStatus" class="text-[11px] text-stone-600 italic"></p>
+        </div>
+      </div>
+
+      <!-- Direct ICS Download Box (Offline / Zero-Setup Fallback) -->
+      <div class="bg-amber-50 border border-amber-300 rounded-xl p-4 space-y-3">
+        <h4 class="font-serif font-bold text-sm text-amber-950">Option 2: Offline Google Calendar File (.ics)</h4>
+        <p class="text-xs text-stone-700">
+          Prefer not to connect an API? Download your scheduled tasks as an <code>.ics</code> file and import it under Google Calendar <strong>Settings (+) &gt; Import &amp; Export</strong>.
+        </p>
+
+        <!-- Date Scope Option (From Today Forward vs Full School Year) -->
+        <div class="bg-white/80 p-2.5 rounded-lg border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+          <label class="flex items-center gap-2 font-semibold text-stone-800 cursor-pointer">
+            <input type="checkbox" id="exportFromTodayOnly" checked class="rounded text-amber-800 w-4 h-4">
+            <span>Export from Today going forward only (<span id="exportTodayLabel" class="text-amber-800"></span>)</span>
+          </label>
+          <span class="text-[11px] text-stone-500">Uncheck to include past dates</span>
+        </div>
+
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button onclick="downloadICSFile(true)" class="px-3.5 py-2 bg-amber-800 hover:bg-amber-900 text-white rounded-lg text-xs font-medium shadow flex items-center gap-1.5">
+            <i class="fa-solid fa-download"></i> Download Marked Tasks (.ics)
+          </button>
+          <button onclick="downloadICSFile(false)" class="px-3.5 py-2 bg-stone-700 hover:bg-stone-800 text-white rounded-lg text-xs font-medium shadow flex items-center gap-1.5">
+            <i class="fa-solid fa-calendar-days"></i> Download All Tasks (.ics)
+          </button>
+        </div>
+      </div>
+
+      <div class="flex justify-end pt-1">
+        <button onclick="closeSyncGuideModal()" class="px-4 py-2 bg-stone-800 text-white rounded-lg text-xs font-medium">Close</button>
+      </div>
+    </div>
+  </div>
+
+
+  <script>
+    // --- 1. ACADEMIC MONTH TEMPLATES (DYNAMICALLY GENERATED FOR ANY SCHOOL YEAR) ---
+    const MONTH_PHASES = [
+      { m: 7, short: 'JUL', name: 'July', phase: 'Year Setup & Audits' },
+      { m: 8, short: 'AUG', name: 'August', phase: 'School Opening' },
+      { m: 9, short: 'SEP', name: 'September', phase: 'Fall Attendance Audit' },
+      { m: 10, short: 'OCT', name: 'October', phase: 'CALPADS Fall 1 Census' },
+      { m: 11, short: 'NOV', name: 'November', phase: 'Trimester 1 Close' },
+      { m: 12, short: 'DEC', name: 'December', phase: 'Fall 1 Approval' },
+      { m: 1, short: 'JAN', name: 'January', phase: 'CALPADS Fall 2 Prep' },
+      { m: 2, short: 'FEB', name: 'February', phase: 'Spring State Testing Setup' },
+      { m: 3, short: 'MAR', name: 'March', phase: 'CALPADS Fall 2 Signoff' },
+      { m: 4, short: 'APR', name: 'April', phase: 'CAASPP / ELPAC Testing Window' },
+      { m: 5, short: 'MAY', name: 'May', phase: 'EOY Graduation & Transcripts' },
+      { m: 6, short: 'JUN', name: 'June', phase: 'CALPADS EOY Certification' }
+    ];
+
+    function buildAcademicMonthsForStartYear(startYear) {
+      return MONTH_PHASES.map(item => {
+        const year = item.m >= 7 ? startYear : startYear + 1;
+        const mStr = String(item.m).padStart(2, '0');
+        const daysInMonth = new Date(year, item.m, 0).getDate();
+        const startDay = new Date(year, item.m - 1, 1).getDay();
+        return {
+          key: `${year}-${mStr}`,
+          short: item.short,
+          name: `${item.name} ${year}`,
+          phase: item.phase,
+          days: daysInMonth,
+          startDay: startDay
+        };
+      });
+    }
+
+    // Color Palette Map for Roles
+    const ROLE_COLOR_STYLES = {
+      sage:   { label: 'Sage Green', badge: 'bg-[#d2e3c8] text-[#2d4d23] border border-stone-300', dot: 'bg-[#d2e3c8]' },
+      rose:   { label: 'Soft Rose',  badge: 'bg-[#f7d6d0] text-[#6e2b20] border border-stone-300', dot: 'bg-[#f7d6d0]' },
+      amber:  { label: 'Warm Amber', badge: 'bg-[#fde8cd] text-[#6d4310] border border-stone-300', dot: 'bg-[#fde8cd]' },
+      blue:   { label: 'Sky Blue',   badge: 'bg-[#d0e8f2] text-[#18475c] border border-stone-300', dot: 'bg-[#d0e8f2]' },
+      purple: { label: 'Lavender',   badge: 'bg-[#e6d7f5] text-[#47246b] border border-stone-300', dot: 'bg-[#e6d7f5]' },
+      teal:   { label: 'Mint Teal',  badge: 'bg-[#ccece6] text-[#174f45] border border-stone-300', dot: 'bg-[#ccece6]' }
+    };
+
+    const DEFAULT_ROLES = [
+      { id: 'role_1', name: 'Data & Analytics', color: 'sage' },
+      { id: 'role_2', name: 'CALPADS & Compliance', color: 'rose' },
+      { id: 'role_3', name: 'SIS Administration', color: 'amber' },
+      { id: 'role_4', name: 'Leadership & Admin', color: 'blue' }
+    ];
+
+    const DEFAULT_PEOPLE_GROUPS = [
+      'Site Principals',
+      'Counseling Team',
+      'SpEd Department',
+      'District Cabinet',
+      'Attendance Clerks',
+      'IT & SIS Support'
+    ];
+
+    // Default Holidays (Covers 2026-2027 & 2027-2028)
+    const DEFAULT_HOLIDAYS = [
+      { date: '2026-07-03', name: 'Independence Day (Observed)' },
+      { date: '2026-09-07', name: 'Labor Day' },
+      { date: '2026-11-11', name: 'Veterans Day' },
+      { date: '2026-11-25', name: 'Thanksgiving Break' },
+      { date: '2026-11-26', name: 'Thanksgiving Day' },
+      { date: '2026-11-27', name: 'Thanksgiving Break' },
+      { date: '2026-12-21', name: 'Winter Break' },
+      { date: '2026-12-22', name: 'Winter Break' },
+      { date: '2026-12-23', name: 'Winter Break' },
+      { date: '2026-12-24', name: 'Winter Break' },
+      { date: '2026-12-25', name: 'Christmas Day' },
+      { date: '2026-12-28', name: 'Winter Break' },
+      { date: '2026-12-29', name: 'Winter Break' },
+      { date: '2026-12-30', name: 'Winter Break' },
+      { date: '2026-12-31', name: 'Winter Break' },
+      { date: '2027-01-01', name: 'New Year\'s Day' },
+      { date: '2027-01-18', name: 'MLK Jr. Day' },
+      { date: '2027-02-15', name: 'Presidents\' Day' },
+      { date: '2027-03-29', name: 'Spring Break' },
+      { date: '2027-03-30', name: 'Spring Break' },
+      { date: '2027-03-31', name: 'Spring Break' },
+      { date: '2027-04-01', name: 'Spring Break' },
+      { date: '2027-04-02', name: 'Spring Break' },
+      { date: '2027-05-31', name: 'Memorial Day' },
+      { date: '2027-07-05', name: 'Independence Day (Observed)' },
+      { date: '2027-09-06', name: 'Labor Day' },
+      { date: '2027-11-11', name: 'Veterans Day' },
+      { date: '2027-11-25', name: 'Thanksgiving Day' },
+      { date: '2027-12-24', name: 'Winter Break' },
+      { date: '2028-01-17', name: 'MLK Jr. Day' },
+      { date: '2028-02-21', name: 'Presidents\' Day' },
+      { date: '2028-05-29', name: 'Memorial Day' }
+    ];
+
+    // Seed Data
+    const SEED_TASKS = [
+      { id: '1', title: 'CALPADS Census Day Prep', role: 'CALPADS & Compliance', person: 'Counseling Team', tags: ['census', 'fall1'], frequency: 'once', date: '2026-12-04', completed: false, gcal: true, annualDefault: true, link: 'https://www.cde.ca.gov/ds/sp/cl/', notes: 'Verify SSID enrollments and anomalies prior to certification.' },
+      { id: '2', title: 'SIS Master Schedule Rollover', role: 'SIS Administration', person: 'Site Principals', tags: ['setup', 'sis'], frequency: 'once', date: '2026-07-15', completed: true, gcal: true, annualDefault: true, link: '', notes: 'Confirm bell schedules and term dates.' },
+      { id: '3', title: 'Weekly Attendance & Chronic Absenteeism Audit', role: 'Data & Analytics', person: 'Attendance Clerks', tags: ['attendance', 'weekly'], frequency: 'weekly', repeatEnd: '2027-06-10', skipHolidays: true, date: '2026-12-02', completedDates: [], gcal: false, annualDefault: true, link: '', notes: 'Pull ADA report for site principals.' },
+      { id: '4', title: 'Board Monthly Progress Report', role: 'Leadership & Admin', person: 'District Cabinet', tags: ['board', 'report'], frequency: 'once', date: '2026-12-10', completed: false, gcal: true, annualDefault: false, link: '', notes: '' }
+    ];
+
+    let plannerTasks = [];
+    let schoolHolidays = [];
+    let customRoles = [];
+    let savedPeopleGroups = [];
+    let dailyNotes = {};
+    let categorySummaryNotes = {};
+    let customMonthPhases = {};
+    let pulledGCalEvents = [];
+    let gcalSyncConfig = {
+      clientId: '',
+      calendarId: 'primary',
+      calendarName: 'Primary',
+      autoSync: false,
+      lastSyncedAt: ''
+    };
+    let gcalAccessToken = '';
+    let gcalTokenExpiry = 0;
+    let gcalTokenClient = null;
+    let availableStartYears = [2026, 2027, 2028, 2029];
+    let activeStartYear = 2026;
+    let ACADEMIC_YEAR_MONTHS = buildAcademicMonthsForStartYear(activeStartYear);
+
+    let currentMonthIdx = 5; // December 2026 by default if in Dec 2026
+    let selectedDateStr = formatDateISO(new Date());
+    let currentView = 'planner';
+    let radarScope = 'week';
+    let isEditingNote = false;
+
+    // Initialization
+    window.addEventListener('DOMContentLoaded', () => {
+      loadStorageData();
+      initSchoolYearContext();
+      syncRoleAndPeopleDropdowns();
+      updateGCalSyncUIState();
+      renderMonthTabs();
+      renderPlannerSpread();
+    });
+
+    function initSchoolYearContext() {
+      const today = new Date();
+      const todayISO = formatDateISO(today);
+      const yr = today.getFullYear();
+      const mo = today.getMonth() + 1;
+      const inferredStartYear = mo >= 7 ? yr : yr - 1;
+
+      if (!availableStartYears.includes(inferredStartYear)) {
+        availableStartYears.push(inferredStartYear);
+        availableStartYears.sort((a, b) => a - b);
+      }
+
+      const savedYear = localStorage.getItem('paper_planner_active_year_v3');
+      activeStartYear = savedYear ? Number(savedYear) : inferredStartYear;
+      ACADEMIC_YEAR_MONTHS = buildAcademicMonthsForStartYear(activeStartYear);
+
+      renderSchoolYearDropdown();
+
+      // Set initial selected date & month tab
+      const ym = todayISO.slice(0, 7);
+      const foundMonthIdx = ACADEMIC_YEAR_MONTHS.findIndex(m => m.key === ym);
+      if (foundMonthIdx !== -1) {
+        currentMonthIdx = foundMonthIdx;
+        selectedDateStr = todayISO;
+      } else {
+        currentMonthIdx = 0;
+        selectedDateStr = `${activeStartYear}-07-15`;
+      }
+      document.getElementById('footerYearRef').innerText = `Ref: ${activeStartYear}-${activeStartYear + 1}-SCH`;
+    }
+
+    function renderSchoolYearDropdown() {
+      const select = document.getElementById('schoolYearSelect');
+      select.innerHTML = '';
+      availableStartYears.forEach(y => {
+        const opt = document.createElement('option');
+        opt.value = y;
+        opt.innerText = `${y} - ${y + 1}`;
+        opt.className = 'bg-stone-800 text-amber-200';
+        if (y === activeStartYear) opt.selected = true;
+        select.appendChild(opt);
+      });
+      const addOpt = document.createElement('option');
+      addOpt.value = 'ADD_NEXT';
+      addOpt.innerText = '+ Add Next School Year...';
+      addOpt.className = 'bg-stone-800 text-emerald-300';
+      select.appendChild(addOpt);
+    }
+
+    function handleSchoolYearChange(val) {
+      if (val === 'ADD_NEXT') {
+        const maxYr = Math.max(...availableStartYears);
+        const nextYr = maxYr + 1;
+        availableStartYears.push(nextYr);
+        localStorage.setItem('paper_planner_years_v3', JSON.stringify(availableStartYears));
+        val = String(nextYr);
+      }
+
+      activeStartYear = Number(val);
+      localStorage.setItem('paper_planner_active_year_v3', String(activeStartYear));
+      ACADEMIC_YEAR_MONTHS = buildAcademicMonthsForStartYear(activeStartYear);
+      renderSchoolYearDropdown();
+
+      // Keep same month tab (e.g., JUL or DEC) in the newly selected year
+      const targetMonth = ACADEMIC_YEAR_MONTHS[currentMonthIdx];
+      selectedDateStr = `${targetMonth.key}-01`;
+      document.getElementById('footerYearRef').innerText = `Ref: ${activeStartYear}-${activeStartYear + 1}-SCH`;
+
+      renderMonthTabs();
+      renderPlannerSpread();
+      if (currentView === 'overview') renderTaskOverview();
+      if (currentView === 'boss') renderBossSheet();
+    }
+
+    function loadStorageData() {
+      // Years
+      const savedYears = localStorage.getItem('paper_planner_years_v3');
+      if (savedYears) {
+        try { availableStartYears = JSON.parse(savedYears); } catch(e) {}
+      }
+
+      // Roles
+      const savedRoles = localStorage.getItem('paper_planner_roles_v3');
+      if (savedRoles) {
+        try { customRoles = JSON.parse(savedRoles); } catch(e) { customRoles = [...DEFAULT_ROLES]; }
+      } else {
+        customRoles = [...DEFAULT_ROLES];
+        saveRoles();
+      }
+
+      // People / Collaborating Groups
+      const savedPeople = localStorage.getItem('paper_planner_people_v3');
+      if (savedPeople) {
+        try { savedPeopleGroups = JSON.parse(savedPeople); } catch(e) { savedPeopleGroups = [...DEFAULT_PEOPLE_GROUPS]; }
+      } else {
+        savedPeopleGroups = [...DEFAULT_PEOPLE_GROUPS];
+        savePeopleGroups();
+      }
+
+      // Tasks (Migrate v2/v3 safely & backfill annualDefault/person)
+      const savedTasks = localStorage.getItem('paper_planner_tasks_v3') || localStorage.getItem('paper_planner_tasks_v2');
+      if (savedTasks) {
+        try {
+          plannerTasks = JSON.parse(savedTasks).map(t => ({
+            person: '',
+            annualDefault: typeof t.annualDefault === 'boolean' ? t.annualDefault : true,
+            ...t
+          }));
+        } catch(e) { plannerTasks = [...SEED_TASKS]; }
+      } else {
+        plannerTasks = [...SEED_TASKS];
+        saveTasks();
+      }
+
+      // Holidays
+      const savedHolidays = localStorage.getItem('paper_planner_holidays_v3') || localStorage.getItem('paper_planner_holidays_v2');
+      if (savedHolidays) {
+        try { schoolHolidays = JSON.parse(savedHolidays); } catch(e) { schoolHolidays = [...DEFAULT_HOLIDAYS]; }
+      } else {
+        schoolHolidays = [...DEFAULT_HOLIDAYS];
+        saveHolidays();
+      }
+
+      // Daily Notes
+      const savedNotes = localStorage.getItem('paper_planner_notes_v3') || localStorage.getItem('paper_planner_notes_v2');
+      if (savedNotes) {
+        try { dailyNotes = JSON.parse(savedNotes); } catch(e) { dailyNotes = {}; }
+      }
+
+      // Category Summary Notes
+      const savedCatNotes = localStorage.getItem('paper_planner_cat_notes_v3');
+      if (savedCatNotes) {
+        try { categorySummaryNotes = JSON.parse(savedCatNotes); } catch(e) { categorySummaryNotes = {}; }
+      }
+
+      // Custom Month Phases
+      const savedPhases = localStorage.getItem('paper_planner_phases_v3');
+      if (savedPhases) {
+        try { customMonthPhases = JSON.parse(savedPhases); } catch(e) { customMonthPhases = {}; }
+      }
+
+      // Google Calendar Sync Config & Cached Pulled Events
+      const savedGCalCfg = localStorage.getItem('paper_planner_gcal_cfg_v4');
+      if (savedGCalCfg) {
+        try { gcalSyncConfig = { ...gcalSyncConfig, ...JSON.parse(savedGCalCfg) }; } catch(e) {}
+      }
+      const savedPulledGCal = localStorage.getItem('paper_planner_gcal_events_v4');
+      if (savedPulledGCal) {
+        try { pulledGCalEvents = JSON.parse(savedPulledGCal); } catch(e) { pulledGCalEvents = []; }
+      }
+    }
+
+    function saveTasks() { localStorage.setItem('paper_planner_tasks_v3', JSON.stringify(plannerTasks)); }
+    function saveHolidays() { localStorage.setItem('paper_planner_holidays_v3', JSON.stringify(schoolHolidays)); }
+    function saveNotes() { localStorage.setItem('paper_planner_notes_v3', JSON.stringify(dailyNotes)); }
+    function saveRoles() { localStorage.setItem('paper_planner_roles_v3', JSON.stringify(customRoles)); }
+    function savePeopleGroups() { localStorage.setItem('paper_planner_people_v3', JSON.stringify(savedPeopleGroups)); }
+    function saveCategorySummaryNotes() { localStorage.setItem('paper_planner_cat_notes_v3', JSON.stringify(categorySummaryNotes)); }
+    function saveCustomMonthPhases() { localStorage.setItem('paper_planner_phases_v3', JSON.stringify(customMonthPhases)); }
+
+    function getEffectiveMonthPhase(monthObj) {
+      if (customMonthPhases[monthObj.key] !== undefined) {
+        return customMonthPhases[monthObj.key];
+      }
+      return monthObj.phase;
+    }
+
+    function handleMonthPhaseChange(newVal) {
+      const month = ACADEMIC_YEAR_MONTHS[currentMonthIdx];
+      if (!month) return;
+      customMonthPhases[month.key] = newVal.trim();
+      saveCustomMonthPhases();
+    }
+
+    // --- HELPER: ESCAPE HTML & LINKIFY PLAIN TEXT URLS ---
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function linkifyText(rawText) {
+      if (!rawText) return '';
+      const escaped = escapeHtml(rawText);
+      const urlRegex = /(https?:\/\/[^\s<]+)/g;
+      return escaped.replace(urlRegex, url => {
+        return `<a href="${url}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="text-amber-800 underline font-medium hover:text-amber-950 break-all">${url}</a>`;
+      });
+    }
+
+    // --- HELPER: ALL KNOWN PEOPLE / GROUPS ---
+    function getAllKnownPeopleGroups() {
+      const fromTasks = plannerTasks.map(t => (t.person || '').trim()).filter(Boolean);
+      return [...new Set([...savedPeopleGroups, ...fromTasks])].sort((a, b) => a.localeCompare(b));
+    }
+
+    // --- SYNC ROLE & PEOPLE DROPDOWNS & LEGEND ---
+    function syncRoleAndPeopleDropdowns() {
+      // 1. Planner Role Filter
+      const filterSelect = document.getElementById('filterRoleSelect');
+      const currentFilter = filterSelect.value;
+      filterSelect.innerHTML = `<option value="ALL">All Roles</option>`;
+      customRoles.forEach(r => {
+        const opt = document.createElement('option');
+        opt.value = r.name;
+        opt.innerText = r.name;
+        filterSelect.appendChild(opt);
+      });
+      if ([...filterSelect.options].some(o => o.value === currentFilter)) {
+        filterSelect.value = currentFilter;
+      }
+
+      // 2. Overview Role Filter
+      const ovRoleSelect = document.getElementById('overviewRoleFilter');
+      const currentOvRole = ovRoleSelect.value;
+      ovRoleSelect.innerHTML = `<option value="ALL">All Roles</option>`;
+      customRoles.forEach(r => {
+        const opt = document.createElement('option');
+        opt.value = r.name;
+        opt.innerText = r.name;
+        ovRoleSelect.appendChild(opt);
+      });
+      if ([...ovRoleSelect.options].some(o => o.value === currentOvRole)) {
+        ovRoleSelect.value = currentOvRole;
+      }
+
+      // 3. Task Modal Role Select
+      const taskRoleSelect = document.getElementById('inputRole');
+      taskRoleSelect.innerHTML = '';
+      customRoles.forEach(r => {
+        const opt = document.createElement('option');
+        opt.value = r.name;
+        opt.innerText = r.name;
+        taskRoleSelect.appendChild(opt);
+      });
+
+      // 4. People / Collaborating Groups Filter & Datalist
+      const allPeople = getAllKnownPeopleGroups();
+      
+      const plannerPersonSelect = document.getElementById('filterPersonSelect');
+      const currPlannerPerson = plannerPersonSelect.value;
+      plannerPersonSelect.innerHTML = `<option value="ALL">All People / Groups</option>`;
+      allPeople.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p;
+        opt.innerText = p;
+        plannerPersonSelect.appendChild(opt);
+      });
+      if ([...plannerPersonSelect.options].some(o => o.value === currPlannerPerson)) {
+        plannerPersonSelect.value = currPlannerPerson;
+      }
+
+      const ovPersonSelect = document.getElementById('overviewPersonFilter');
+      const currOvPerson = ovPersonSelect.value;
+      ovPersonSelect.innerHTML = `<option value="ALL">All People / Groups</option>`;
+      allPeople.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p;
+        opt.innerText = p;
+        ovPersonSelect.appendChild(opt);
+      });
+      if ([...ovPersonSelect.options].some(o => o.value === currOvPerson)) {
+        ovPersonSelect.value = currOvPerson;
+      }
+
+      const personModalSelect = document.getElementById('inputPersonSelect');
+      if (personModalSelect) {
+        const prevVal = personModalSelect.value;
+        personModalSelect.innerHTML = `<option value="">-- None / Unassigned --</option>`;
+        allPeople.forEach(p => {
+          const opt = document.createElement('option');
+          opt.value = p;
+          opt.innerText = p;
+          personModalSelect.appendChild(opt);
+        });
+        const customOpt = document.createElement('option');
+        customOpt.value = '__CUSTOM__';
+        customOpt.innerText = '+ Add New Person / Group...';
+        personModalSelect.appendChild(customOpt);
+
+        if (prevVal && [...personModalSelect.options].some(o => o.value === prevVal)) {
+          personModalSelect.value = prevVal;
+        }
+      }
+
+      // 5. Render Dynamic Bottom Legend
+      const legend = document.getElementById('dynamicLegendContainer');
+      legend.innerHTML = '';
+      customRoles.forEach(r => {
+        const styleObj = ROLE_COLOR_STYLES[r.color] || ROLE_COLOR_STYLES.sage;
+        const shortLabel = r.name.split('&')[0].trim();
+        legend.innerHTML += `<span class="flex items-center gap-1" title="${escapeHtml(r.name)}"><span class="w-2.5 h-2.5 rounded-full ${styleObj.dot} border border-stone-400"></span> ${escapeHtml(shortLabel)}</span>`;
+      });
+      legend.innerHTML += `<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm bg-rose-200 border border-rose-400"></span> Holiday</span>`;
+      legend.innerHTML += `<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm weekend-cell border border-stone-300"></span> Weekend</span>`;
+    }
+
+    function getPastelRoleBg(roleName) {
+      const found = customRoles.find(r => r.name === roleName);
+      if (found && ROLE_COLOR_STYLES[found.color]) {
+        return ROLE_COLOR_STYLES[found.color].badge;
+      }
+      return 'bg-stone-200 text-stone-800 border border-stone-300';
+    }
+
+    // --- HELPER: EXPAND RECURRING TASKS INTO DATE OCCURRENCES ---
+    function getOccurrencesForRange(startStr, endStr) {
+      const occurrences = [];
+      const rangeStart = parseLocalDate(startStr);
+      const rangeEnd = parseLocalDate(endStr);
+      const holidaySet = new Set(schoolHolidays.map(h => h.date));
+
+      plannerTasks.forEach(task => {
+        if (!task.date) return;
+        const taskStart = parseLocalDate(task.date);
+        const freq = task.frequency || 'once';
+
+        if (freq === 'once') {
+          if (task.date >= startStr && task.date <= endStr) {
+            occurrences.push({
+              ...task,
+              occurrenceDate: task.date,
+              isCompleted: !!task.completed
+            });
+          }
+        } else {
+          const defaultEndYear = taskStart.getMonth() >= 6 ? taskStart.getFullYear() + 1 : taskStart.getFullYear();
+          const repeatEnd = task.repeatEnd ? parseLocalDate(task.repeatEnd) : parseLocalDate(`${defaultEndYear}-06-30`);
+          const effectiveEnd = repeatEnd < rangeEnd ? repeatEnd : rangeEnd;
+          let cursor = new Date(taskStart);
+
+          let safetyCounter = 0;
+          while (cursor <= effectiveEnd && safetyCounter < 500) {
+            safetyCounter++;
+            const dStr = formatDateISO(cursor);
+            const dayOfWeek = cursor.getDay();
+            const isWeekend = (dayOfWeek === 0 || dayOfWeek === 6);
+            const isHol = holidaySet.has(dStr);
+
+            if (dStr >= startStr && dStr <= endStr) {
+              if (!(task.skipHolidays && (isWeekend || isHol))) {
+                const doneList = task.completedDates || [];
+                occurrences.push({
+                  ...task,
+                  occurrenceDate: dStr,
+                  isCompleted: doneList.includes(dStr)
+                });
+              }
+            }
+
+            if (freq === 'weekly') {
+              cursor.setDate(cursor.getDate() + 7);
+            } else if (freq === 'biweekly') {
+              cursor.setDate(cursor.getDate() + 14);
+            } else if (freq === 'monthly') {
+              cursor.setMonth(cursor.getMonth() + 1);
+            }
+          }
+        }
+      });
+
+      return occurrences;
+    }
+
+    function parseLocalDate(dateStr) {
+      const [y, m, d] = dateStr.split('-').map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function formatDateISO(dateObj) {
+      const y = dateObj.getFullYear();
+      const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const d = String(dateObj.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function shiftDateByYears(dateStr, yearsToAdd) {
+      if (!dateStr) return '';
+      const [y, m, d] = dateStr.split('-').map(Number);
+      const targetYear = y + yearsToAdd;
+      const maxDayInMonth = new Date(targetYear, m, 0).getDate();
+      const clampedDay = Math.min(d, maxDayInMonth);
+      return `${targetYear}-${String(m).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
+    }
+
+    function applyActivePlannerFilters(occurrencesList) {
+      const roleFilter = document.getElementById('filterRoleSelect').value;
+      const personFilter = document.getElementById('filterPersonSelect').value;
+      return occurrencesList.filter(o => {
+        const matchRole = roleFilter === 'ALL' || o.role === roleFilter;
+        const matchPerson = personFilter === 'ALL' || (o.person || '') === personFilter;
+        return matchRole && matchPerson;
+      });
+    }
+
+    // --- RENDER BIGGER MONTH TABS ---
+    function renderMonthTabs() {
+      const bar = document.getElementById('monthTabsBar');
+      bar.innerHTML = '';
+
+      ACADEMIC_YEAR_MONTHS.forEach((m, idx) => {
+        const isActive = idx === currentMonthIdx && currentView === 'planner';
+        const tab = document.createElement('button');
+        tab.onclick = () => {
+          if (currentView !== 'planner') {
+            switchBinderView('planner');
+          }
+          currentMonthIdx = idx;
+          renderMonthTabs();
+          renderPlannerSpread();
+        };
+
+        tab.className = `w-9 sm:w-12 py-2.5 text-[11px] sm:text-xs font-bold rounded-r-lg transition-all uppercase tracking-wide shadow-md border-r border-t border-b border-stone-400 flex items-center justify-center ${
+          isActive 
+            ? 'bg-amber-800 text-white font-serif translate-x-1.5 scale-105 shadow-lg ring-1 ring-amber-500/40' 
+            : 'bg-stone-300 hover:bg-stone-200 text-stone-800 hover:translate-x-0.5'
+        }`;
+        tab.innerText = m.short;
+        tab.title = m.name;
+        bar.appendChild(tab);
+      });
+    }
+
+    // --- RENDER BOTH LEFT & RIGHT PAGES ---
+    function renderPlannerSpread() {
+      const month = ACADEMIC_YEAR_MONTHS[currentMonthIdx];
+      document.getElementById('leftMonthTitle').innerText = month.name;
+      document.getElementById('leftMonthPhaseInput').value = getEffectiveMonthPhase(month);
+
+      const monthStart = `${month.key}-01`;
+      const monthEnd = `${month.key}-${String(month.days).padStart(2, '0')}`;
+
+      const monthOccurrences = applyActivePlannerFilters(getOccurrencesForRange(monthStart, monthEnd));
+
+      // Calculate School Work Days in this month
+      let schoolDaysCount = 0;
+      const holidayMap = new Map(schoolHolidays.map(h => [h.date, h.name]));
+      for (let d = 1; d <= month.days; d++) {
+        const fullDate = `${month.key}-${String(d).padStart(2, '0')}`;
+        const dow = parseLocalDate(fullDate).getDay();
+        if (dow !== 0 && dow !== 6 && !holidayMap.has(fullDate)) {
+          schoolDaysCount++;
+        }
+      }
+      document.getElementById('leftWorkDaysBadge').innerText = `${schoolDaysCount} School Days`;
+
+      // Completion Percentage
+      const doneMonthCount = monthOccurrences.filter(t => t.isCompleted).length;
+      const pct = monthOccurrences.length > 0 ? Math.round((doneMonthCount / monthOccurrences.length) * 100) : 0;
+      document.getElementById('leftMonthCompletionBadge').innerText = `${pct}% Complete`;
+
+      // 1. Render Left Page Calendar Grid
+      const grid = document.getElementById('calendarGrid');
+      grid.innerHTML = '';
+
+      // Blank lead-in cells
+      for (let i = 0; i < month.startDay; i++) {
+        const emptyCell = document.createElement('div');
+        emptyCell.className = 'min-h-[82px] bg-stone-200/30 border-b border-r border-stone-200/60 p-1 opacity-30';
+        grid.appendChild(emptyCell);
+      }
+
+      const todayISO = formatDateISO(new Date());
+
+      // Day cells
+      for (let d = 1; d <= month.days; d++) {
+        const dayNum = String(d).padStart(2, '0');
+        const fullDate = `${month.key}-${dayNum}`;
+        const dow = parseLocalDate(fullDate).getDay();
+        const isWeekend = (dow === 0 || dow === 6);
+        const holidayName = holidayMap.get(fullDate);
+        const dayTasks = monthOccurrences.filter(t => t.occurrenceDate === fullDate);
+        const hasNote = !!(dailyNotes[fullDate] && dailyNotes[fullDate].trim().length > 0);
+
+        const cell = document.createElement('div');
+        let bgClass = 'hover:bg-amber-50/60';
+        if (holidayName) bgClass = 'holiday-cell hover:bg-rose-100/70';
+        else if (isWeekend) bgClass = 'weekend-cell hover:bg-stone-200/60';
+
+        const selectedRing = fullDate === selectedDateStr ? 'ring-2 ring-inset ring-amber-800 bg-amber-50/40' : '';
+
+        cell.className = `min-h-[82px] p-1 border-b border-r border-stone-200/80 cursor-pointer transition-all flex flex-col justify-between group ${bgClass} ${selectedRing}`;
+        cell.onclick = () => changeSelectedDate(fullDate, false);
+
+        // Top Day Header
+        let cellHtml = `<div class="flex justify-between items-center text-[11px]">
+          <span class="font-bold font-serif flex items-center justify-center ${
+            fullDate === selectedDateStr 
+              ? 'w-5 h-5 rounded-full bg-amber-800 text-white' 
+              : fullDate === todayISO 
+                ? 'w-5 h-5 rounded-full border border-amber-700 text-amber-900' 
+                : isWeekend ? 'text-stone-400' : 'text-stone-700'
+          }">${d}</span>`;
+        
+        cellHtml += `<div class="flex items-center gap-1">`;
+        if (hasNote) {
+          cellHtml += `<i class="fa-solid fa-note-sticky text-[9px] text-amber-700" title="Has daily note"></i>`;
+        }
+        if (dayTasks.length > 0) {
+          const dayDone = dayTasks.filter(t => t.isCompleted).length;
+          cellHtml += `<span class="text-[9px] font-semibold ${dayDone === dayTasks.length ? 'text-emerald-700' : 'text-stone-500'}">${dayDone}/${dayTasks.length}</span>`;
+        }
+        cellHtml += `</div></div>`;
+
+        // Holiday Pill if applicable
+        if (holidayName) {
+          cellHtml += `<div class="text-[8px] px-1 py-0.5 rounded bg-rose-200/90 text-rose-900 font-semibold truncate border border-rose-300" title="${escapeHtml(holidayName)}">
+            ${escapeHtml(holidayName)}
+          </div>`;
+        }
+
+        // Pulled Google Calendar Events for this day
+        const showGCal = document.getElementById('showPulledGCalCheckbox')?.checked !== false;
+        const dayGCal = showGCal ? pulledGCalEvents.filter(ev => ev.date === fullDate) : [];
+
+        // Task & GCal Pills on Grid
+        cellHtml += `<div class="space-y-0.5 overflow-hidden my-0.5">`;
+        const maxPills = holidayName ? 1 : 2;
+        const combinedPills = [
+          ...dayTasks.map(t => ({ kind: 'task', item: t })),
+          ...dayGCal.map(ev => ({ kind: 'gcal', item: ev }))
+        ];
+        combinedPills.slice(0, maxPills).forEach(entry => {
+          if (entry.kind === 'task') {
+            const t = entry.item;
+            const pastelColor = getPastelRoleBg(t.role);
+            const repeatIcon = t.frequency !== 'once' ? '<i class="fa-solid fa-repeat text-[7px] mr-0.5 opacity-75"></i>' : '';
+            const personTitle = t.person ? ` (${t.person})` : '';
+            cellHtml += `
+              <div title="${escapeHtml(t.title + personTitle)}" class="text-[9px] px-1 py-0.5 rounded ${pastelColor} font-sans truncate ${t.isCompleted ? 'line-through opacity-55' : ''}">
+                ${repeatIcon}${escapeHtml(t.title)}
+              </div>
+            `;
+          } else {
+            const ev = entry.item;
+            const timeLabel = ev.startTime ? `${ev.startTime} ` : '';
+            cellHtml += `
+              <div title="Google Calendar: ${escapeHtml(timeLabel + ev.title)}" class="text-[9px] px-1 py-0.5 rounded bg-sky-100 text-sky-950 border border-sky-300 font-sans truncate">
+                <i class="fa-brands fa-google text-[7px] mr-0.5 text-sky-700"></i>${escapeHtml(timeLabel + ev.title)}
+              </div>
+            `;
+          }
+        });
+        if (combinedPills.length > maxPills) {
+          cellHtml += `<div class="text-[8px] text-stone-500 font-bold pl-0.5">+${combinedPills.length - maxPills} more</div>`;
+        }
+        cellHtml += `</div>`;
+
+        cell.innerHTML = cellHtml;
+        grid.appendChild(cell);
+      }
+
+      // 2. Render Right Page Details
+      renderRightPageDetails(pct);
+    }
+
+    function renderRightPageDetails(monthPct) {
+      document.getElementById('rightSelectedDateText').innerText = formatDateNice(selectedDateStr);
+      document.getElementById('dateSelectorInput').value = selectedDateStr;
+
+      // Day Type Badge
+      const dow = parseLocalDate(selectedDateStr).getDay();
+      const holidayObj = schoolHolidays.find(h => h.date === selectedDateStr);
+      const dayTypeBadge = document.getElementById('dayTypeBadge');
+      const holidayBanner = document.getElementById('selectedHolidayBanner');
+
+      if (holidayObj) {
+        dayTypeBadge.className = 'text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded bg-rose-100 text-rose-800 border border-rose-300';
+        dayTypeBadge.innerText = 'School Holiday';
+        holidayBanner.classList.remove('hidden');
+        document.getElementById('selectedHolidayName').innerText = holidayObj.name;
+      } else if (dow === 0 || dow === 6) {
+        dayTypeBadge.className = 'text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded bg-stone-200 text-stone-600 border border-stone-300';
+        dayTypeBadge.innerText = 'Weekend';
+        holidayBanner.classList.add('hidden');
+      } else {
+        dayTypeBadge.className = 'text-[10px] font-bold tracking-wider uppercase px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300';
+        dayTypeBadge.innerText = 'School Work Week';
+        holidayBanner.classList.add('hidden');
+      }
+
+      // Render Pulled Google Calendar Events for Selected Day
+      const showGCalRight = document.getElementById('showPulledGCalCheckbox')?.checked !== false;
+      const dayGCalEvents = showGCalRight ? pulledGCalEvents.filter(ev => ev.date === selectedDateStr) : [];
+      const rightGCalSection = document.getElementById('rightGCalEventsSection');
+      const rightGCalList = document.getElementById('rightGCalEventsList');
+      if (dayGCalEvents.length > 0) {
+        rightGCalSection.classList.remove('hidden');
+        document.getElementById('rightGCalCalName').innerText = gcalSyncConfig.calendarName || 'Primary';
+        rightGCalList.innerHTML = dayGCalEvents.map(ev => {
+          const timeBadge = ev.startTime
+            ? `<span class="text-[10px] font-bold text-sky-900 bg-sky-200/80 px-1.5 py-0.2 rounded shrink-0">${escapeHtml(ev.startTime)}</span>`
+            : `<span class="text-[10px] font-semibold text-sky-800 bg-sky-100 px-1.5 py-0.2 rounded border border-sky-300 shrink-0">All Day</span>`;
+          const openLink = ev.htmlLink
+            ? `<a href="${escapeHtml(ev.htmlLink)}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:text-sky-950 shrink-0" title="Open in Google Calendar"><i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i></a>`
+            : '';
+          return `
+            <div class="flex items-center justify-between gap-2 bg-white/90 px-2 py-1 rounded border border-sky-200">
+              <div class="flex items-center gap-1.5 min-w-0">
+                ${timeBadge}
+                <span class="truncate font-medium text-stone-800" title="${escapeHtml(ev.title)}">${escapeHtml(ev.title)}</span>
+              </div>
+              ${openLink}
+            </div>
+          `;
+        }).join('');
+      } else {
+        rightGCalSection.classList.add('hidden');
+      }
+
+      // Render Daily Tasks (Filtered by active Role/Person filters)
+      const dayTasks = applyActivePlannerFilters(getOccurrencesForRange(selectedDateStr, selectedDateStr));
+      const container = document.getElementById('dailyChecklistContainer');
+      const doneCount = dayTasks.filter(t => t.isCompleted).length;
+      document.getElementById('dailyCountBadge').innerText = `${doneCount}/${dayTasks.length} completed`;
+
+      container.innerHTML = '';
+      if (dayTasks.length === 0) {
+        container.innerHTML = `<div class="text-xs text-stone-400 italic py-6 text-center font-serif">No tasks scheduled for this day (or hidden by active filter). Click "+ Add" to write one.</div>`;
+      } else {
+        dayTasks.forEach(t => {
+          const item = document.createElement('div');
+          item.className = `p-2 rounded-lg border border-stone-300 bg-stone-50 hover:bg-white transition-all text-xs shadow-sm group`;
+          
+          const tagsHtml = (t.tags && t.tags.length > 0) 
+            ? t.tags.map(tag => `<span class="text-[9px] text-stone-500 bg-stone-200/70 px-1.5 py-0.2 rounded">#${escapeHtml(tag)}</span>`).join(' ')
+            : '';
+
+          const personBadge = t.person
+            ? `<span class="text-[9px] text-stone-700 bg-stone-200 px-1.5 py-0.2 rounded border border-stone-300 inline-flex items-center gap-1 font-medium"><i class="fa-solid fa-user-group text-[8px] text-stone-500"></i> ${escapeHtml(t.person)}</span>`
+            : '';
+
+          const freqBadge = t.frequency !== 'once' 
+            ? `<span class="text-[9px] text-amber-800 bg-amber-100 px-1.5 rounded border border-amber-200"><i class="fa-solid fa-repeat text-[8px]"></i> ${escapeHtml(t.frequency)}</span>` 
+            : '';
+
+          const dedicatedLinkBadge = t.link
+            ? `<a href="${escapeHtml(t.link)}" target="_blank" rel="noopener noreferrer" class="text-[9px] text-blue-800 bg-blue-100/80 hover:bg-blue-200 px-1.5 py-0.2 rounded border border-blue-300 inline-flex items-center gap-1 font-medium"><i class="fa-solid fa-arrow-up-right-from-square text-[8px]"></i> Open Link</a>`
+            : '';
+
+          item.innerHTML = `
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-start gap-2 flex-1 min-w-0">
+                <input type="checkbox" ${t.isCompleted ? 'checked' : ''} onchange="toggleTaskOccurrence('${t.id}', '${selectedDateStr}')" class="w-4 h-4 mt-0.5 text-amber-800 rounded border-stone-400 cursor-pointer">
+                <div class="min-w-0 flex-1">
+                  <div class="${t.isCompleted ? 'line-through text-stone-400' : 'text-stone-900 font-semibold'} break-words">${escapeHtml(t.title)}</div>
+                  ${t.notes ? `<p class="text-[11px] text-stone-600 mt-0.5 italic break-words">${linkifyText(t.notes)}</p>` : ''}
+                  <div class="flex flex-wrap items-center gap-1 mt-1">
+                    <span class="text-[9px] px-1.5 py-0.2 rounded ${getPastelRoleBg(t.role)}">${escapeHtml(t.role)}</span>
+                    ${personBadge}
+                    ${freqBadge}
+                    ${dedicatedLinkBadge}
+                    ${tagsHtml}
+                  </div>
+                </div>
+              </div>
+
+              <!-- Action Buttons (GCal Link, Duplicate, Edit, Delete) -->
+              <div class="flex items-center gap-1 opacity-70 group-hover:opacity-100 transition-opacity shrink-0">
+                <a href="${buildGoogleCalendarUrl(t, selectedDateStr)}" target="_blank" title="Add to Google Calendar" class="text-stone-400 hover:text-amber-700 p-1">
+                  <i class="fa-solid fa-calendar-plus"></i>
+                </a>
+                <button onclick="duplicateTask('${t.id}')" title="Duplicate / Copy Task" class="text-stone-400 hover:text-emerald-800 p-1">
+                  <i class="fa-regular fa-copy"></i>
+                </button>
+                <button onclick="openEditTaskModal('${t.id}')" title="Edit Task" class="text-stone-400 hover:text-stone-800 p-1">
+                  <i class="fa-solid fa-pen-to-square"></i>
+                </button>
+                <button onclick="deleteTask('${t.id}')" title="Delete Task" class="text-stone-400 hover:text-rose-700 p-1">
+                  <i class="fa-solid fa-trash-can"></i>
+                </button>
+              </div>
+            </div>
+          `;
+          container.appendChild(item);
+        });
+      }
+
+      // Daily Notes Scratchpad (Sync Textarea + Clickable Link Preview)
+      const noteText = dailyNotes[selectedDateStr] || '';
+      document.getElementById('dailyNotesTextarea').value = noteText;
+      renderNotePreview();
+      
+      const noteIndicator = document.getElementById('dailyNoteIndicator');
+      if (noteText.trim().length > 0) noteIndicator.classList.remove('hidden');
+      else noteIndicator.classList.add('hidden');
+
+      // Incoming Tasks Radar
+      renderIncomingTasks();
+
+      // Goal Progress Bar
+      document.getElementById('goalPctText').innerText = `${monthPct}% Achieved`;
+      document.getElementById('goalProgressBar').style.width = `${monthPct}%`;
+    }
+
+    // --- DAILY NOTES LINKIFY & TOGGLE ---
+    function renderNotePreview() {
+      const noteText = dailyNotes[selectedDateStr] || '';
+      const previewEl = document.getElementById('dailyNotesPreview');
+      if (!noteText.trim()) {
+        previewEl.innerHTML = `<span class="text-stone-400 italic">Click here to paste links (https://...) or write daily notes...</span>`;
+      } else {
+        previewEl.innerHTML = linkifyText(noteText);
+      }
+    }
+
+    function toggleNoteEditMode(forceState) {
+      isEditingNote = (typeof forceState === 'boolean') ? forceState : !isEditingNote;
+      const previewEl = document.getElementById('dailyNotesPreview');
+      const textareaEl = document.getElementById('dailyNotesTextarea');
+      const btn = document.getElementById('toggleNoteEditBtn');
+
+      if (isEditingNote) {
+        previewEl.classList.add('hidden');
+        textareaEl.classList.remove('hidden');
+        btn.innerText = 'Done';
+        textareaEl.focus();
+      } else {
+        renderNotePreview();
+        textareaEl.classList.add('hidden');
+        previewEl.classList.remove('hidden');
+        btn.innerText = 'Edit Text';
+      }
+    }
+
+    function handleDailyNoteInput() {
+      const val = document.getElementById('dailyNotesTextarea').value;
+      dailyNotes[selectedDateStr] = val;
+      saveNotes();
+      
+      const statusEl = document.getElementById('noteSaveStatus');
+      statusEl.innerText = 'Saving...';
+      setTimeout(() => { statusEl.innerText = 'Auto-saved'; }, 400);
+
+      const noteIndicator = document.getElementById('dailyNoteIndicator');
+      if (val.trim().length > 0) noteIndicator.classList.remove('hidden');
+      else noteIndicator.classList.add('hidden');
+    }
+
+    // --- INCOMING TASKS RADAR ---
+    function setRadarScope(scope) {
+      radarScope = scope;
+      const btnW = document.getElementById('btnRadarWeek');
+      const btnM = document.getElementById('btnRadarMonth');
+      if (scope === 'week') {
+        btnW.className = 'px-2 py-0.5 rounded bg-white text-stone-900 shadow-sm';
+        btnM.className = 'px-2 py-0.5 rounded text-stone-600 hover:text-stone-900';
+      } else {
+        btnM.className = 'px-2 py-0.5 rounded bg-white text-stone-900 shadow-sm';
+        btnW.className = 'px-2 py-0.5 rounded text-stone-600 hover:text-stone-900';
+      }
+      renderIncomingTasks();
+    }
+
+    function renderIncomingTasks() {
+      const startObj = parseLocalDate(selectedDateStr);
+      startObj.setDate(startObj.getDate() + 1);
+      const startStr = formatDateISO(startObj);
+
+      let endStr = '';
+      if (radarScope === 'week') {
+        const endObj = parseLocalDate(selectedDateStr);
+        endObj.setDate(endObj.getDate() + 7);
+        endStr = formatDateISO(endObj);
+      } else {
+        const month = ACADEMIC_YEAR_MONTHS[currentMonthIdx];
+        endStr = `${month.key}-${String(month.days).padStart(2, '0')}`;
+      }
+
+      const incomingContainer = document.getElementById('incomingTasksContainer');
+      incomingContainer.innerHTML = '';
+
+      if (startStr > endStr) {
+        incomingContainer.innerHTML = `<div class="text-xs text-stone-400 italic font-serif">End of month reached.</div>`;
+        return;
+      }
+
+      const upcoming = applyActivePlannerFilters(getOccurrencesForRange(startStr, endStr))
+        .sort((a, b) => a.occurrenceDate.localeCompare(b.occurrenceDate));
+
+      if (upcoming.length === 0) {
+        incomingContainer.innerHTML = `<div class="text-xs text-stone-400 italic font-serif">No incoming tasks scheduled in this window.</div>`;
+        return;
+      }
+
+      upcoming.forEach(t => {
+        const item = document.createElement('div');
+        item.className = `p-1.5 rounded bg-amber-50/60 border border-amber-200/80 flex items-center justify-between text-xs gap-2`;
+        const shortDate = parseLocalDate(t.occurrenceDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        const personTag = t.person ? `<span class="text-[9px] text-stone-600 bg-stone-200/80 px-1 rounded truncate max-w-[85px]" title="${escapeHtml(t.person)}">${escapeHtml(t.person)}</span>` : '';
+        
+        item.innerHTML = `
+          <div class="flex items-center gap-2 min-w-0">
+            <input type="checkbox" ${t.isCompleted ? 'checked' : ''} onchange="toggleTaskOccurrence('${t.id}', '${t.occurrenceDate}')" class="w-3.5 h-3.5 text-amber-800 cursor-pointer shrink-0">
+            <span class="truncate ${t.isCompleted ? 'line-through text-stone-400' : 'text-stone-800 font-medium'}">${escapeHtml(t.title)}</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            ${personTag}
+            <span class="text-[9px] px-1.5 rounded ${getPastelRoleBg(t.role)}">${escapeHtml(t.role.split(' ')[0])}</span>
+            <button onclick="changeSelectedDate('${t.occurrenceDate}', true)" class="text-[10px] font-bold text-amber-900 hover:underline">${shortDate}</button>
+          </div>
+        `;
+        incomingContainer.appendChild(item);
+      });
+    }
+
+    function changeSelectedDate(newDate, syncMonthTab) {
+      if (!newDate) return;
+      selectedDateStr = newDate;
+      if (syncMonthTab) {
+        const yr = Number(newDate.slice(0, 4));
+        const mo = Number(newDate.slice(5, 7));
+        const targetStartYear = mo >= 7 ? yr : yr - 1;
+
+        if (targetStartYear !== activeStartYear) {
+          if (!availableStartYears.includes(targetStartYear)) {
+            availableStartYears.push(targetStartYear);
+            availableStartYears.sort((a, b) => a - b);
+            localStorage.setItem('paper_planner_years_v3', JSON.stringify(availableStartYears));
+          }
+          activeStartYear = targetStartYear;
+          localStorage.setItem('paper_planner_active_year_v3', String(activeStartYear));
+          ACADEMIC_YEAR_MONTHS = buildAcademicMonthsForStartYear(activeStartYear);
+          renderSchoolYearDropdown();
+          document.getElementById('footerYearRef').innerText = `Ref: ${activeStartYear}-${activeStartYear + 1}-SCH`;
+        }
+
+        const ym = newDate.slice(0, 7);
+        const foundIdx = ACADEMIC_YEAR_MONTHS.findIndex(m => m.key === ym);
+        if (foundIdx !== -1) {
+          currentMonthIdx = foundIdx;
+          renderMonthTabs();
+        }
+      }
+      isEditingNote = false;
+      renderPlannerSpread();
+    }
+
+    function jumpToToday() {
+      const today = formatDateISO(new Date());
+      changeSelectedDate(today, true);
+    }
+
+    // --- TASK OVERVIEW & ANNUAL ROLLOVER VIEW ---
+    function renderTaskOverview() {
+      const searchQ = (document.getElementById('overviewSearchInput').value || '').trim().toLowerCase();
+      const scopeVal = document.getElementById('overviewScopeSelect').value;
+      const roleVal = document.getElementById('overviewRoleFilter').value;
+      const personVal = document.getElementById('overviewPersonFilter').value;
+
+      const yearStart = `${activeStartYear}-07-01`;
+      const yearEnd = `${activeStartYear + 1}-06-30`;
+
+      document.getElementById('overviewSheetTitle').innerText = scopeVal === 'ACTIVE_YEAR'
+        ? `Task Overview & Annual Rollover (${activeStartYear} - ${activeStartYear + 1})`
+        : `Master Task Overview (All Saved School Years)`;
+
+      document.getElementById('btnRollForwardAnnual').innerHTML = `<i class="fa-solid fa-forward-step"></i> Roll Forward Annual Tasks (${activeStartYear + 1}-${activeStartYear + 2})`;
+
+      const filteredTasks = plannerTasks.filter(t => {
+        if (scopeVal === 'ACTIVE_YEAR') {
+          const tStart = t.date || '';
+          const tEnd = (t.frequency && t.frequency !== 'once' && t.repeatEnd) ? t.repeatEnd : tStart;
+          if (tEnd < yearStart || tStart > yearEnd) return false;
+        }
+        if (roleVal !== 'ALL' && t.role !== roleVal) return false;
+        if (personVal !== 'ALL' && (t.person || '') !== personVal) return false;
+
+        if (searchQ) {
+          const hay = [t.title, t.role, t.person || '', t.notes || '', ...(t.tags || [])].join(' ').toLowerCase();
+          if (!hay.includes(searchQ)) return false;
+        }
+        return true;
+      }).sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+
+      const annualCount = filteredTasks.filter(t => !!t.annualDefault).length;
+      document.getElementById('overviewCountSummary').innerText = `${filteredTasks.length} Task${filteredTasks.length === 1 ? '' : 's'} Listed`;
+      document.getElementById('overviewAnnualCountSummary').innerText = `${annualCount} Annual Default${annualCount === 1 ? '' : 's'}`;
+
+      const tbody = document.getElementById('overviewTableBody');
+      tbody.innerHTML = '';
+
+      if (filteredTasks.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="7" class="py-10 text-center text-stone-400 italic font-serif">No tasks match your current filters.</td></tr>`;
+        return;
+      }
+
+      filteredTasks.forEach(t => {
+        const isRecurring = t.frequency && t.frequency !== 'once';
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-amber-50/50 transition-colors';
+
+        const endCellHtml = isRecurring
+          ? `<input type="date" value="${escapeHtml(t.repeatEnd || '')}" onchange="updateTaskInlineDate('${t.id}', 'repeatEnd', this.value)" class="p-1 bg-stone-50 border border-stone-300 rounded text-[11px] focus:outline-none focus:border-amber-700" title="Edit Repeat Until Date">`
+          : `<span class="text-[11px] text-stone-400 italic">One-time</span>`;
+
+        tr.innerHTML = `
+          <td class="py-2.5 px-3 max-w-[240px]">
+            <div class="font-semibold text-stone-900 truncate" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</div>
+            <div class="mt-0.5 flex flex-wrap items-center gap-1">
+              <span class="text-[9px] px-1.5 py-0.2 rounded ${getPastelRoleBg(t.role)}">${escapeHtml(t.role)}</span>
+              ${t.link ? `<a href="${escapeHtml(t.link)}" target="_blank" class="text-[9px] text-blue-700 hover:underline"><i class="fa-solid fa-link"></i> Link</a>` : ''}
+            </div>
+          </td>
+          <td class="py-2.5 px-3">
+            ${t.person 
+              ? `<span class="text-[11px] font-medium text-stone-700 bg-stone-100 px-2 py-0.5 rounded border border-stone-300 inline-flex items-center gap-1"><i class="fa-solid fa-user-group text-[9px] text-stone-500"></i> ${escapeHtml(t.person)}</span>` 
+              : `<span class="text-[11px] text-stone-400 italic">—</span>`}
+          </td>
+          <td class="py-2.5 px-3">
+            <span class="text-[10px] uppercase font-semibold px-1.5 py-0.5 rounded ${isRecurring ? 'bg-amber-100 text-amber-900 border border-amber-200' : 'bg-stone-100 text-stone-600'}">
+              ${escapeHtml(t.frequency || 'once')}
+            </span>
+          </td>
+          <td class="py-2.5 px-3">
+            <input type="date" value="${escapeHtml(t.date || '')}" onchange="updateTaskInlineDate('${t.id}', 'date', this.value)" class="p-1 bg-stone-50 border border-stone-300 rounded text-[11px] focus:outline-none focus:border-amber-700" title="Edit Start Date">
+          </td>
+          <td class="py-2.5 px-3">
+            ${endCellHtml}
+          </td>
+          <td class="py-2.5 px-3 text-center">
+            <input type="checkbox" ${t.annualDefault ? 'checked' : ''} onchange="toggleTaskAnnualDefault('${t.id}', this.checked)" class="w-4 h-4 text-emerald-800 rounded border-stone-400 cursor-pointer" title="Include in 1-Click Annual Rollover">
+          </td>
+          <td class="py-2.5 px-3 text-right whitespace-nowrap">
+            <button onclick="jumpToTaskInPlanner('${t.date}')" title="Open in Planner" class="text-stone-500 hover:text-amber-800 p-1">
+              <i class="fa-solid fa-calendar-day"></i>
+            </button>
+            <button onclick="duplicateTask('${t.id}')" title="Duplicate / Copy Task" class="text-stone-500 hover:text-emerald-800 p-1">
+              <i class="fa-regular fa-copy"></i>
+            </button>
+            <button onclick="openEditTaskModal('${t.id}')" title="Edit Full Task" class="text-stone-500 hover:text-stone-900 p-1">
+              <i class="fa-solid fa-pen-to-square"></i>
+            </button>
+            <button onclick="deleteTask('${t.id}')" title="Delete Task" class="text-stone-500 hover:text-rose-700 p-1">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function updateTaskInlineDate(taskId, fieldName, newValue) {
+      if (!newValue) return;
+      const task = plannerTasks.find(t => t.id === taskId);
+      if (!task) return;
+      task[fieldName] = newValue;
+      saveTasks();
+      renderTaskOverview();
+      if (gcalSyncConfig.autoSync && task.gcal) {
+        autoSyncTaskToGoogleCalendar(task);
+      }
+    }
+
+    function toggleTaskAnnualDefault(taskId, isChecked) {
+      const task = plannerTasks.find(t => t.id === taskId);
+      if (!task) return;
+      task.annualDefault = isChecked;
+      saveTasks();
+      renderTaskOverview();
+    }
+
+    function jumpToTaskInPlanner(dateStr) {
+      switchBinderView('planner');
+      if (dateStr) changeSelectedDate(dateStr, true);
+    }
+
+    function rollForwardAnnualTasks() {
+      const yearStart = `${activeStartYear}-07-01`;
+      const yearEnd = `${activeStartYear + 1}-06-30`;
+      const nextStartYear = activeStartYear + 1;
+
+      const annualTasksInActiveYear = plannerTasks.filter(t => {
+        if (!t.annualDefault) return false;
+        const tStart = t.date || '';
+        const tEnd = (t.frequency && t.frequency !== 'once' && t.repeatEnd) ? t.repeatEnd : tStart;
+        return !(tEnd < yearStart || tStart > yearEnd);
+      });
+
+      if (annualTasksInActiveYear.length === 0) {
+        alert(`No tasks are checked as "Annual Default" in ${activeStartYear}-${nextStartYear}. Check the Annual Default box next to tasks you want to roll over.`);
+        return;
+      }
+
+      if (!confirm(`Copy ${annualTasksInActiveYear.length} Annual Default task(s) forward into the ${nextStartYear}-${nextStartYear + 1} school year (+1 year on dates, completion reset)?`)) {
+        return;
+      }
+
+      if (!availableStartYears.includes(nextStartYear)) {
+        availableStartYears.push(nextStartYear);
+        availableStartYears.sort((a, b) => a - b);
+        localStorage.setItem('paper_planner_years_v3', JSON.stringify(availableStartYears));
+      }
+
+      let createdCount = 0;
+      annualTasksInActiveYear.forEach((src, i) => {
+        const newStart = shiftDateByYears(src.date, 1);
+        const newRepeatEnd = src.repeatEnd ? shiftDateByYears(src.repeatEnd, 1) : '';
+
+        // Prevent exact duplicate title + start date if already rolled over
+        const alreadyExists = plannerTasks.some(existing => existing.title === src.title && existing.date === newStart);
+        if (!alreadyExists) {
+          plannerTasks.push({
+            ...src,
+            id: `task_${Date.now()}_${i}`,
+            date: newStart,
+            repeatEnd: newRepeatEnd,
+            completed: false,
+            completedDates: []
+          });
+          createdCount++;
+        }
+      });
+
+      saveTasks();
+      handleSchoolYearChange(String(nextStartYear));
+      alert(`Rolled forward ${createdCount} annual task(s) into ${nextStartYear}-${nextStartYear + 1}!`);
+    }
+
+    // --- CUSTOM ROLES & PEOPLE/GROUPS MANAGEMENT ---
+    function openRolesModal() {
+      renderRolesList();
+      renderPeopleGroupsList();
+      document.getElementById('rolesModal').classList.remove('hidden');
+    }
+
+    function closeRolesModal() {
+      document.getElementById('rolesModal').classList.add('hidden');
+      syncRoleAndPeopleDropdowns();
+      renderPlannerSpread();
+      if (currentView === 'overview') renderTaskOverview();
+      if (currentView === 'boss') renderBossSheet();
+    }
+
+    function renderRolesList() {
+      const container = document.getElementById('rolesListContainer');
+      container.innerHTML = '';
+
+      customRoles.forEach(role => {
+        const styleObj = ROLE_COLOR_STYLES[role.color] || ROLE_COLOR_STYLES.sage;
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-1.5 p-2 bg-white border border-stone-200 rounded-lg';
+        
+        let colorOptionsHtml = '';
+        Object.keys(ROLE_COLOR_STYLES).forEach(cKey => {
+          colorOptionsHtml += `<option value="${cKey}" ${role.color === cKey ? 'selected' : ''}>${ROLE_COLOR_STYLES[cKey].label}</option>`;
+        });
+
+        row.innerHTML = `
+          <div class="flex items-center gap-1.5 flex-1 min-w-0">
+            <span class="w-3.5 h-3.5 rounded-full ${styleObj.dot} border border-stone-400 shrink-0"></span>
+            <input type="text" value="${escapeHtml(role.name)}" onchange="renameRole('${role.id}', this.value)" class="flex-1 min-w-0 p-1 bg-stone-50 border border-stone-300 rounded font-medium text-stone-800 focus:outline-none focus:border-amber-700">
+          </div>
+          <select onchange="recolorRole('${role.id}', this.value)" class="p-1 bg-stone-50 border border-stone-300 rounded text-[10px]">
+            ${colorOptionsHtml}
+          </select>
+          <button onclick="deleteRole('${role.id}')" title="Delete Role" class="text-stone-400 hover:text-rose-700 px-1">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function handleAddRole(e) {
+      e.preventDefault();
+      const nameInput = document.getElementById('newRoleNameInput');
+      const colorInput = document.getElementById('newRoleColorInput');
+      const cleanName = nameInput.value.trim();
+      if (!cleanName) return;
+
+      if (customRoles.some(r => r.name.toLowerCase() === cleanName.toLowerCase())) {
+        alert('A role with that name already exists.');
+        return;
+      }
+
+      customRoles.push({
+        id: 'role_' + Date.now(),
+        name: cleanName,
+        color: colorInput.value
+      });
+      saveRoles();
+      nameInput.value = '';
+      renderRolesList();
+    }
+
+    function renameRole(roleId, newName) {
+      const trimmed = newName.trim();
+      if (!trimmed) return;
+      const role = customRoles.find(r => r.id === roleId);
+      if (!role || role.name === trimmed) return;
+
+      const oldName = role.name;
+      role.name = trimmed;
+      saveRoles();
+
+      // Migrate category summary notes key if present
+      if (categorySummaryNotes[oldName] !== undefined) {
+        categorySummaryNotes[trimmed] = categorySummaryNotes[oldName];
+        delete categorySummaryNotes[oldName];
+        saveCategorySummaryNotes();
+      }
+
+      // Update existing tasks assigned to the old role name
+      plannerTasks.forEach(t => {
+        if (t.role === oldName) t.role = trimmed;
+      });
+      saveTasks();
+      renderRolesList();
+    }
+
+    function recolorRole(roleId, newColor) {
+      const role = customRoles.find(r => r.id === roleId);
+      if (role) {
+        role.color = newColor;
+        saveRoles();
+        renderRolesList();
+      }
+    }
+
+    function deleteRole(roleId) {
+      if (customRoles.length <= 1) {
+        alert('You must keep at least one role category.');
+        return;
+      }
+      const role = customRoles.find(r => r.id === roleId);
+      if (!role) return;
+
+      if (confirm(`Remove role "${role.name}"? Existing tasks will remain intact.`)) {
+        customRoles = customRoles.filter(r => r.id !== roleId);
+        saveRoles();
+        renderRolesList();
+      }
+    }
+
+    function resetDefaultRoles() {
+      customRoles = [...DEFAULT_ROLES];
+      saveRoles();
+      renderRolesList();
+    }
+
+    // People & Groups CRUD inside Modal
+    function renderPeopleGroupsList() {
+      const container = document.getElementById('peopleListContainer');
+      container.innerHTML = '';
+
+      savedPeopleGroups.forEach((personName, idx) => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between gap-2 p-2 bg-white border border-stone-200 rounded-lg';
+        row.innerHTML = `
+          <div class="flex items-center gap-2 flex-1 min-w-0">
+            <i class="fa-solid fa-user-group text-stone-400 text-[11px]"></i>
+            <input type="text" value="${escapeHtml(personName)}" onchange="renamePersonGroup(${idx}, this.value)" class="flex-1 min-w-0 p-1 bg-stone-50 border border-stone-300 rounded font-medium text-stone-800 focus:outline-none focus:border-amber-700">
+          </div>
+          <button onclick="deletePersonGroup(${idx})" title="Remove Group" class="text-stone-400 hover:text-rose-700 px-1">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function handleAddPersonGroup(e) {
+      e.preventDefault();
+      const input = document.getElementById('newPersonNameInput');
+      const clean = input.value.trim();
+      if (!clean) return;
+      if (!savedPeopleGroups.some(p => p.toLowerCase() === clean.toLowerCase())) {
+        savedPeopleGroups.push(clean);
+        savePeopleGroups();
+      }
+      input.value = '';
+      renderPeopleGroupsList();
+    }
+
+    function renamePersonGroup(idx, newName) {
+      const clean = newName.trim();
+      if (!clean) return;
+      const oldName = savedPeopleGroups[idx];
+      if (!oldName || oldName === clean) return;
+
+      savedPeopleGroups[idx] = clean;
+      savePeopleGroups();
+
+      plannerTasks.forEach(t => {
+        if (t.person === oldName) t.person = clean;
+      });
+      saveTasks();
+      renderPeopleGroupsList();
+    }
+
+    function deletePersonGroup(idx) {
+      savedPeopleGroups.splice(idx, 1);
+      savePeopleGroups();
+      renderPeopleGroupsList();
+    }
+
+    function resetDefaultPeople() {
+      savedPeopleGroups = [...DEFAULT_PEOPLE_GROUPS];
+      savePeopleGroups();
+      renderPeopleGroupsList();
+    }
+
+    // --- TASK CRUD & COMPLETION ---
+    function handleTaskPersonSelectChange(val) {
+      const customInput = document.getElementById('inputPersonCustom');
+      if (val === '__CUSTOM__') {
+        customInput.classList.remove('hidden');
+        customInput.value = '';
+        customInput.focus();
+      } else {
+        customInput.classList.add('hidden');
+        customInput.value = '';
+      }
+    }
+
+    function setTaskModalPersonValue(personStr) {
+      const sel = document.getElementById('inputPersonSelect');
+      const customInput = document.getElementById('inputPersonCustom');
+      const clean = (personStr || '').trim();
+      customInput.classList.add('hidden');
+      customInput.value = '';
+
+      if (!clean) {
+        sel.value = '';
+        return;
+      }
+      if (![...sel.options].some(o => o.value === clean)) {
+        const opt = document.createElement('option');
+        opt.value = clean;
+        opt.innerText = clean;
+        sel.insertBefore(opt, sel.lastElementChild);
+      }
+      sel.value = clean;
+    }
+
+    function openTaskModal() {
+      syncRoleAndPeopleDropdowns();
+      document.getElementById('taskModalTitle').innerText = 'Write New Planner Task';
+      document.getElementById('editTaskId').value = '';
+      document.getElementById('inputTitle').value = '';
+      document.getElementById('inputRole').value = customRoles[0]?.name || 'Data & Analytics';
+      setTaskModalPersonValue('');
+      document.getElementById('inputTags').value = '';
+      document.getElementById('inputDate').value = selectedDateStr;
+      document.getElementById('inputFrequency').value = 'once';
+      document.getElementById('inputRepeatEnd').value = `${activeStartYear + 1}-06-15`;
+      document.getElementById('inputSkipHolidays').checked = true;
+      document.getElementById('inputTaskLink').value = '';
+      document.getElementById('inputTaskNotes').value = '';
+      document.getElementById('inputGCal').checked = true;
+      document.getElementById('inputAnnualDefault').checked = true;
+      toggleRepeatOptions();
+      document.getElementById('taskModal').classList.remove('hidden');
+    }
+
+    function openEditTaskModal(id) {
+      const task = plannerTasks.find(t => t.id === id);
+      if (!task) return;
+
+      syncRoleAndPeopleDropdowns();
+      document.getElementById('taskModalTitle').innerText = 'Edit Planner Task';
+      document.getElementById('editTaskId').value = task.id;
+      document.getElementById('inputTitle').value = task.title;
+      
+      const roleSel = document.getElementById('inputRole');
+      if (![...roleSel.options].some(o => o.value === task.role)) {
+        const tempOpt = document.createElement('option');
+        tempOpt.value = task.role;
+        tempOpt.innerText = task.role;
+        roleSel.appendChild(tempOpt);
+      }
+      roleSel.value = task.role;
+
+      setTaskModalPersonValue(task.person || '');
+      document.getElementById('inputTags').value = (task.tags || []).join(', ');
+      document.getElementById('inputDate').value = task.date;
+      document.getElementById('inputFrequency').value = task.frequency || 'once';
+      document.getElementById('inputRepeatEnd').value = task.repeatEnd || `${activeStartYear + 1}-06-15`;
+      document.getElementById('inputSkipHolidays').checked = task.skipHolidays !== false;
+      document.getElementById('inputTaskLink').value = task.link || '';
+      document.getElementById('inputTaskNotes').value = task.notes || '';
+      document.getElementById('inputGCal').checked = !!task.gcal;
+      document.getElementById('inputAnnualDefault').checked = task.annualDefault !== false;
+      toggleRepeatOptions();
+      document.getElementById('taskModal').classList.remove('hidden');
+    }
+
+    function closeTaskModal() {
+      document.getElementById('taskModal').classList.add('hidden');
+    }
+
+    function toggleRepeatOptions() {
+      const freq = document.getElementById('inputFrequency').value;
+      const box = document.getElementById('repeatOptionsBox');
+      if (freq === 'once') box.classList.add('hidden');
+      else box.classList.remove('hidden');
+    }
+
+    function handleTaskSubmit(e) {
+      e.preventDefault();
+      const editId = document.getElementById('editTaskId').value;
+      const rawTags = document.getElementById('inputTags').value;
+      const parsedTags = rawTags.split(',').map(s => s.trim().replace(/^#/, '')).filter(Boolean);
+      const selPerson = document.getElementById('inputPersonSelect').value;
+      const personVal = selPerson === '__CUSTOM__'
+        ? document.getElementById('inputPersonCustom').value.trim()
+        : selPerson.trim();
+
+      // Auto-save custom person/group to saved list if new
+      if (personVal && !savedPeopleGroups.some(p => p.toLowerCase() === personVal.toLowerCase())) {
+        savedPeopleGroups.push(personVal);
+        savePeopleGroups();
+      }
+
+      const taskData = {
+        title: document.getElementById('inputTitle').value.trim(),
+        role: document.getElementById('inputRole').value,
+        person: personVal,
+        tags: parsedTags,
+        date: document.getElementById('inputDate').value,
+        frequency: document.getElementById('inputFrequency').value,
+        repeatEnd: document.getElementById('inputRepeatEnd').value,
+        skipHolidays: document.getElementById('inputSkipHolidays').checked,
+        link: document.getElementById('inputTaskLink').value.trim(),
+        notes: document.getElementById('inputTaskNotes').value.trim(),
+        gcal: document.getElementById('inputGCal').checked,
+        annualDefault: document.getElementById('inputAnnualDefault').checked
+      };
+
+      let savedTaskObj = null;
+      if (editId) {
+        const idx = plannerTasks.findIndex(t => t.id === editId);
+        if (idx !== -1) {
+          plannerTasks[idx] = { ...plannerTasks[idx], ...taskData };
+          savedTaskObj = plannerTasks[idx];
+        }
+      } else {
+        savedTaskObj = {
+          id: 'task_' + Date.now(),
+          ...taskData,
+          completed: false,
+          completedDates: []
+        };
+        plannerTasks.push(savedTaskObj);
+      }
+
+      saveTasks();
+      syncRoleAndPeopleDropdowns();
+      closeTaskModal();
+
+      if (currentView === 'overview') {
+        renderTaskOverview();
+      } else {
+        changeSelectedDate(taskData.date, true);
+        if (currentView === 'boss') renderBossSheet();
+      }
+
+      // If Live Google Calendar Auto-Sync is enabled & task is marked for GCal, push automatically
+      if (gcalSyncConfig.autoSync && savedTaskObj && savedTaskObj.gcal) {
+        autoSyncTaskToGoogleCalendar(savedTaskObj);
+      }
+    }
+
+    function toggleTaskOccurrence(id, dateStr) {
+      const task = plannerTasks.find(t => t.id === id);
+      if (!task) return;
+
+      if (!task.frequency || task.frequency === 'once') {
+        task.completed = !task.completed;
+      } else {
+        if (!task.completedDates) task.completedDates = [];
+        const idx = task.completedDates.indexOf(dateStr);
+        if (idx === -1) task.completedDates.push(dateStr);
+        else task.completedDates.splice(idx, 1);
+      }
+
+      saveTasks();
+      renderPlannerSpread();
+      if (currentView === 'overview') renderTaskOverview();
+      if (currentView === 'boss') renderBossSheet();
+    }
+
+    function deleteTask(id) {
+      const task = plannerTasks.find(t => t.id === id);
+      if (!task) return;
+      const msg = (task.frequency && task.frequency !== 'once')
+        ? `Delete "${task.title}" and all of its recurring occurrences?`
+        : `Delete "${task.title}"?`;
+      
+      if (confirm(msg)) {
+        plannerTasks = plannerTasks.filter(t => t.id !== id);
+        saveTasks();
+        syncRoleAndPeopleDropdowns();
+        renderPlannerSpread();
+        if (currentView === 'overview') renderTaskOverview();
+        if (currentView === 'boss') renderBossSheet();
+      }
+    }
+
+    function duplicateTask(id) {
+      const src = plannerTasks.find(t => t.id === id);
+      if (!src) return;
+
+      const copy = {
+        ...src,
+        id: 'task_' + Date.now(),
+        title: `${src.title} (Copy)`,
+        tags: [...(src.tags || [])],
+        completed: false,
+        completedDates: []
+      };
+
+      plannerTasks.push(copy);
+      saveTasks();
+      renderPlannerSpread();
+      if (currentView === 'overview') renderTaskOverview();
+      if (currentView === 'boss') renderBossSheet();
+      openEditTaskModal(copy.id);
+    }
+
+    // --- HOLIDAYS MODAL LOGIC ---
+    function openHolidayModal() {
+      document.getElementById('holAutoFillYearLabel').innerText = `${activeStartYear}-${activeStartYear + 1}`;
+      renderHolidayList();
+      document.getElementById('holidayModal').classList.remove('hidden');
+    }
+    function closeHolidayModal() {
+      document.getElementById('holidayModal').classList.add('hidden');
+      renderPlannerSpread();
+    }
+
+    function renderHolidayList() {
+      const container = document.getElementById('holidayListContainer');
+      container.innerHTML = '';
+      const sorted = [...schoolHolidays].sort((a, b) => a.date.localeCompare(b.date));
+
+      sorted.forEach(h => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between p-2 bg-white border border-stone-200 rounded';
+        row.innerHTML = `
+          <div>
+            <span class="font-bold text-stone-800 mr-2">${h.date}</span>
+            <span class="text-stone-700">${escapeHtml(h.name)}</span>
+          </div>
+          <button onclick="removeHoliday('${h.date}')" class="text-stone-400 hover:text-rose-700 px-1">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        `;
+        container.appendChild(row);
+      });
+    }
+
+    function upsertHolidayDate(dateStr, nameStr) {
+      schoolHolidays = schoolHolidays.filter(h => h.date !== dateStr);
+      schoolHolidays.push({ date: dateStr, name: nameStr });
+    }
+
+    function handleAddHolidayRange(e) {
+      e.preventDefault();
+      const startVal = document.getElementById('holStartDateInput').value;
+      const endVal = document.getElementById('holEndDateInput').value || startVal;
+      const nameVal = document.getElementById('holNameInput').value.trim();
+      if (!startVal || !nameVal) return;
+
+      const startObj = parseLocalDate(startVal);
+      const endObj = parseLocalDate(endVal);
+      if (endObj < startObj) {
+        alert('End Date cannot be before Start Date.');
+        return;
+      }
+
+      let cursor = new Date(startObj);
+      let added = 0;
+      while (cursor <= endObj && added < 90) {
+        const dow = cursor.getDay();
+        if (startVal === endVal || (dow !== 0 && dow !== 6)) {
+          upsertHolidayDate(formatDateISO(cursor), nameVal);
+          added++;
+        }
+        cursor.setDate(cursor.getDate() + 1);
+      }
+
+      saveHolidays();
+      document.getElementById('holNameInput').value = '';
+      document.getElementById('holEndDateInput').value = '';
+      renderHolidayList();
+      if (gcalSyncConfig.autoSync) {
+        autoSyncHolidaysToGoogleCalendar(startVal, endVal, nameVal);
+      }
+    }
+
+    function handleBulkPasteHolidays() {
+      const raw = document.getElementById('holBulkPasteInput').value.trim();
+      if (!raw) return;
+
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      let imported = 0;
+
+      lines.forEach(line => {
+        const isoMatch = line.match(/^(\d{4}-\d{2}-\d{2})\s*[,:\-–\t]+\s*(.+)$/);
+        const usMatch = line.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s*[,:\-–\t]+\s*(.+)$/);
+
+        if (isoMatch) {
+          upsertHolidayDate(isoMatch[1], isoMatch[2].trim());
+          imported++;
+        } else if (usMatch) {
+          const mm = usMatch[1].padStart(2, '0');
+          const dd = usMatch[2].padStart(2, '0');
+          const yyyy = usMatch[3];
+          upsertHolidayDate(`${yyyy}-${mm}-${dd}`, usMatch[4].trim());
+          imported++;
+        }
+      });
+
+      if (imported === 0) {
+        alert('Could not parse any dates. Use format: YYYY-MM-DD, Holiday Name (one per line).');
+        return;
+      }
+
+      saveHolidays();
+      document.getElementById('holBulkPasteInput').value = '';
+      renderHolidayList();
+      alert(`Imported ${imported} holiday date(s)!`);
+    }
+
+    function getNthWeekdayOfMonth(year, month1to12, weekday0to6, nth) {
+      const first = new Date(year, month1to12 - 1, 1);
+      const offset = (weekday0to6 - first.getDay() + 7) % 7;
+      const day = 1 + offset + (nth - 1) * 7;
+      return formatDateISO(new Date(year, month1to12 - 1, day));
+    }
+
+    function getLastWeekdayOfMonth(year, month1to12, weekday0to6) {
+      const last = new Date(year, month1to12, 0);
+      const offset = (last.getDay() - weekday0to6 + 7) % 7;
+      return formatDateISO(new Date(year, month1to12 - 1, last.getDate() - offset));
+    }
+
+    function getObservedFixedHoliday(year, month1to12, day) {
+      const dt = new Date(year, month1to12 - 1, day);
+      if (dt.getDay() === 6) dt.setDate(dt.getDate() - 1);
+      if (dt.getDay() === 0) dt.setDate(dt.getDate() + 1);
+      return formatDateISO(dt);
+    }
+
+    function generateFederalHolidaysForActiveYear() {
+      const y1 = activeStartYear;
+      const y2 = activeStartYear + 1;
+
+      const generated = [
+        { date: getObservedFixedHoliday(y1, 7, 4), name: "Independence Day (Observed)" },
+        { date: getNthWeekdayOfMonth(y1, 9, 1, 1), name: "Labor Day" },
+        { date: getObservedFixedHoliday(y1, 11, 11), name: "Veterans Day" },
+        { date: getNthWeekdayOfMonth(y1, 11, 4, 4), name: "Thanksgiving Day" },
+        { date: getObservedFixedHoliday(y1, 12, 25), name: "Christmas Day" },
+        { date: getObservedFixedHoliday(y2, 1, 1), name: "New Year's Day" },
+        { date: getNthWeekdayOfMonth(y2, 1, 1, 3), name: "MLK Jr. Day" },
+        { date: getNthWeekdayOfMonth(y2, 2, 1, 3), name: "Presidents' Day" },
+        { date: getLastWeekdayOfMonth(y2, 5, 1), name: "Memorial Day" },
+        { date: getObservedFixedHoliday(y2, 6, 19), name: "Juneteenth" }
+      ];
+
+      const thxDate = parseLocalDate(getNthWeekdayOfMonth(y1, 11, 4, 4));
+      thxDate.setDate(thxDate.getDate() + 1);
+      generated.push({ date: formatDateISO(thxDate), name: "Thanksgiving Break" });
+
+      generated.forEach(item => upsertHolidayDate(item.date, item.name));
+      saveHolidays();
+      renderHolidayList();
+      alert(`Added ${generated.length} standard school/federal holidays for ${y1}-${y2}! You can now add your district's multi-day Winter/Spring Breaks using the Start & End Date range above.`);
+    }
+
+    function removeHoliday(dateVal) {
+      schoolHolidays = schoolHolidays.filter(h => h.date !== dateVal);
+      saveHolidays();
+      renderHolidayList();
+    }
+
+    function resetDefaultHolidays() {
+      schoolHolidays = [...DEFAULT_HOLIDAYS];
+      saveHolidays();
+      renderHolidayList();
+    }
+
+    // --- LIVE GOOGLE CALENDAR 2-WAY SYNC (GIS + CALENDAR REST API) ---
+    function saveGCalConfig() {
+      localStorage.setItem('paper_planner_gcal_cfg_v4', JSON.stringify(gcalSyncConfig));
+      updateGCalSyncUIState();
+    }
+
+    function savePulledGCalEvents() {
+      localStorage.setItem('paper_planner_gcal_events_v4', JSON.stringify(pulledGCalEvents));
+    }
+
+    function saveGCalClientId(val) {
+      gcalSyncConfig.clientId = val.trim();
+      gcalTokenClient = null;
+      saveGCalConfig();
+    }
+
+    function toggleGCalAutoSync(isChecked) {
+      gcalSyncConfig.autoSync = isChecked;
+      saveGCalConfig();
+      if (isChecked && !hasValidGCalToken()) {
+        connectGoogleCalendar();
+      }
+    }
+
+    function handleTargetCalendarChange(calId) {
+      const sel = document.getElementById('gcalTargetCalendarSelect');
+      gcalSyncConfig.calendarId = calId;
+      gcalSyncConfig.calendarName = sel.options[sel.selectedIndex]?.text || 'Primary';
+      saveGCalConfig();
+      if (hasValidGCalToken()) {
+        pullGoogleCalendarEvents(true);
+      }
+    }
+
+    function hasValidGCalToken() {
+      return !!(gcalAccessToken && Date.now() < gcalTokenExpiry - 30000);
+    }
+
+    function updateGCalSyncUIState() {
+      const clientInput = document.getElementById('gcalClientIdInput');
+      if (clientInput) clientInput.value = gcalSyncConfig.clientId || '';
+
+      const autoToggle = document.getElementById('gcalAutoSyncToggle');
+      if (autoToggle) autoToggle.checked = !!gcalSyncConfig.autoSync;
+
+      const dot = document.getElementById('navGCalStatusDot');
+      const navLabel = document.getElementById('navGCalBtnLabel');
+      const badge = document.getElementById('gcalConnectionBadge');
+      const connectedBox = document.getElementById('gcalConnectedControls');
+      const statusText = document.getElementById('gcalLastSyncStatus');
+      const filterToggleWrap = document.getElementById('toggleShowGCalWrapper');
+
+      if (pulledGCalEvents.length > 0 && filterToggleWrap) {
+        filterToggleWrap.classList.remove('hidden');
+      }
+
+      if (hasValidGCalToken()) {
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        if (navLabel) navLabel.innerText = gcalSyncConfig.autoSync ? 'GCal Auto-Sync ON' : 'GCal Connected';
+        if (badge) {
+          badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300';
+          badge.innerText = 'Connected';
+        }
+        if (connectedBox) connectedBox.classList.remove('hidden');
+      } else if (gcalSyncConfig.clientId) {
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        if (navLabel) navLabel.innerText = 'Google Calendar Sync';
+        if (badge) {
+          badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-amber-100 text-amber-900 border border-amber-300';
+          badge.innerText = 'Ready (Click Connect)';
+        }
+        if (connectedBox && pulledGCalEvents.length > 0) connectedBox.classList.remove('hidden');
+      } else {
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-stone-400';
+        if (navLabel) navLabel.innerText = 'Google Calendar Sync';
+        if (badge) {
+          badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-stone-200 text-stone-700';
+          badge.innerText = 'Not Connected';
+        }
+        if (connectedBox) connectedBox.classList.add('hidden');
+      }
+
+      if (statusText && gcalSyncConfig.lastSyncedAt) {
+        statusText.innerText = `Last synced: ${gcalSyncConfig.lastSyncedAt} (${pulledGCalEvents.length} Google Calendar events cached)`;
+      }
+    }
+
+    function ensureGCalAccessToken(interactive = true) {
+      return new Promise((resolve, reject) => {
+        if (hasValidGCalToken()) {
+          resolve(gcalAccessToken);
+          return;
+        }
+        const clientId = (gcalSyncConfig.clientId || '').trim();
+        if (!clientId) {
+          reject(new Error('Please enter your Google OAuth Web Client ID first.'));
+          return;
+        }
+        if (!window.google || !google.accounts || !google.accounts.oauth2) {
+          reject(new Error('Google Identity Services script is still loading. Try again in a moment (requires internet connection).'));
+          return;
+        }
+
+        gcalTokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: clientId,
+          scope: 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.calendarlist.readonly',
+          callback: (tokenResponse) => {
+            if (tokenResponse && tokenResponse.access_token) {
+              gcalAccessToken = tokenResponse.access_token;
+              gcalTokenExpiry = Date.now() + ((tokenResponse.expires_in || 3500) * 1000);
+              updateGCalSyncUIState();
+              resolve(gcalAccessToken);
+            } else {
+              reject(new Error(tokenResponse?.error_description || 'Google sign-in was cancelled or denied.'));
+            }
+          }
+        });
+
+        gcalTokenClient.requestAccessToken({ prompt: interactive ? '' : 'none' });
+      });
+    }
+
+    async function connectGoogleCalendar() {
+      try {
+        const token = await ensureGCalAccessToken(true);
+        await loadUserCalendarList(token);
+        await pullGoogleCalendarEvents(true);
+      } catch (err) {
+        alert(err.message || 'Could not connect to Google Calendar.');
+      }
+    }
+
+    function disconnectGoogleCalendar() {
+      if (gcalAccessToken && window.google?.accounts?.oauth2) {
+        google.accounts.oauth2.revoke(gcalAccessToken, () => {});
+      }
+      gcalAccessToken = '';
+      gcalTokenExpiry = 0;
+      gcalSyncConfig.autoSync = false;
+      saveGCalConfig();
+    }
+
+    async function loadUserCalendarList(token) {
+      const res = await fetch('https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=writer', {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      const sel = document.getElementById('gcalTargetCalendarSelect');
+      if (!sel || !data.items) return;
+
+      sel.innerHTML = '';
+      data.items.forEach(cal => {
+        const opt = document.createElement('option');
+        opt.value = cal.primary ? 'primary' : cal.id;
+        opt.innerText = cal.primary ? `${cal.summary} (Primary)` : cal.summary;
+        if ((cal.primary && gcalSyncConfig.calendarId === 'primary') || cal.id === gcalSyncConfig.calendarId) {
+          opt.selected = true;
+          gcalSyncConfig.calendarName = opt.innerText;
+        }
+        sel.appendChild(opt);
+      });
+      saveGCalConfig();
+    }
+
+    async function pullGoogleCalendarEvents(showAlert = false) {
+      try {
+        const token = await ensureGCalAccessToken(true);
+        const calId = encodeURIComponent(gcalSyncConfig.calendarId || 'primary');
+        const timeMin = new Date(`${activeStartYear}-07-01T00:00:00Z`).toISOString();
+        const timeMax = new Date(`${activeStartYear + 1}-06-30T23:59:59Z`).toISOString();
+
+        const url = `https://www.googleapis.com/calendar/v3/calendars/${calId}/events?singleEvents=true&orderBy=startTime&maxResults=500&timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}`;
+        const res = await fetch(url, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+
+        if (!res.ok) {
+          const errBody = await res.json().catch(() => ({}));
+          throw new Error(errBody.error?.message || `Google Calendar API error (${res.status})`);
+        }
+
+        const data = await res.json();
+        const items = data.items || [];
+
+        // Keep events from other school years, replace active school year events with fresh pull
+        const activeStartStr = `${activeStartYear}-07-01`;
+        const activeEndStr = `${activeStartYear + 1}-06-30`;
+        const otherYearsEvents = pulledGCalEvents.filter(ev => ev.date < activeStartStr || ev.date > activeEndStr);
+
+        const freshEvents = items
+          .filter(ev => ev.status !== 'cancelled' && !(ev.extendedProperties?.private?.plannerTaskId))
+          .map(ev => {
+            let dateStr = '';
+            let startTime = '';
+            if (ev.start?.date) {
+              dateStr = ev.start.date;
+            } else if (ev.start?.dateTime) {
+              const dt = new Date(ev.start.dateTime);
+              dateStr = formatDateISO(dt);
+              startTime = dt.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+            }
+            return {
+              id: ev.id,
+              title: ev.summary || '(Untitled Event)',
+              date: dateStr,
+              startTime: startTime,
+              htmlLink: ev.htmlLink || ''
+            };
+          })
+          .filter(ev => ev.date);
+
+        pulledGCalEvents = [...otherYearsEvents, ...freshEvents];
+        savePulledGCalEvents();
+
+        gcalSyncConfig.lastSyncedAt = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+        saveGCalConfig();
+        renderPlannerSpread();
+
+        if (showAlert) {
+          alert(`Pulled ${freshEvents.length} Google Calendar event(s) for ${activeStartYear}-${activeStartYear + 1}!`);
+        }
+      } catch (err) {
+        if (showAlert) alert(err.message || 'Failed to pull Google Calendar events.');
+      }
+    }
+
+    async function upsertSingleEventToGoogleCalendar(token, calId, eventKey, summary, dateStr, description, linkUrl) {
+      const nextDayObj = parseLocalDate(dateStr);
+      nextDayObj.setDate(nextDayObj.getDate() + 1);
+      const endDateStr = formatDateISO(nextDayObj);
+
+      // Search for existing event created by this planner using privateExtendedProperty
+      const searchUrl = `https://www.googleapis.com/calendar/v3/calendars/${calId}/events?privateExtendedProperty=${encodeURIComponent('plannerOccKey=' + eventKey)}`;
+      const searchRes = await fetch(searchUrl, { headers: { Authorization: `Bearer ${token}` } });
+      let existingEventId = null;
+      if (searchRes.ok) {
+        const searchData = await searchRes.json();
+        if (searchData.items && searchData.items.length > 0) {
+          existingEventId = searchData.items[0].id;
+        }
+      }
+
+      const payload = {
+        summary: summary,
+        description: description,
+        start: { date: dateStr },
+        end: { date: endDateStr },
+        extendedProperties: {
+          private: {
+            plannerOccKey: eventKey,
+            plannerTaskId: eventKey.split('::')[0]
+          }
+        }
+      };
+      if (linkUrl) {
+        payload.source = { title: 'Academic Paper Planner', url: linkUrl };
+      }
+
+      const endpoint = existingEventId
+        ? `https://www.googleapis.com/calendar/v3/calendars/${calId}/events/${encodeURIComponent(existingEventId)}`
+        : `https://www.googleapis.com/calendar/v3/calendars/${calId}/events`;
+
+      await fetch(endpoint, {
+        method: existingEventId ? 'PUT' : 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      });
+    }
+
+    async function autoSyncTaskToGoogleCalendar(task) {
+      try {
+        const token = await ensureGCalAccessToken(false);
+        const calId = encodeURIComponent(gcalSyncConfig.calendarId || 'primary');
+        const todayISO = formatDateISO(new Date());
+        const endRange = task.repeatEnd || `${activeStartYear + 1}-06-30`;
+        const startRange = task.date >= todayISO ? task.date : todayISO;
+
+        if (startRange > endRange && task.date < todayISO) return;
+
+        const occs = getOccurrencesForRange(task.date, endRange)
+          .filter(o => o.id === task.id && o.occurrenceDate >= todayISO);
+
+        for (const occ of occs) {
+          let descParts = [];
+          if (occ.person) descParts.push(`Person / Group: ${occ.person}`);
+          if (occ.link) descParts.push(`Link: ${occ.link}`);
+          if (occ.notes) descParts.push(occ.notes);
+          const occKey = `${occ.id}::${occ.occurrenceDate}`;
+          await upsertSingleEventToGoogleCalendar(
+            token,
+            calId,
+            occKey,
+            `[${occ.role}] ${occ.title}`,
+            occ.occurrenceDate,
+            descParts.join('\n\n'),
+            occ.link || ''
+          );
+        }
+
+        gcalSyncConfig.lastSyncedAt = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+        saveGCalConfig();
+      } catch (e) {
+        console.warn('Auto-sync skipped (reconnect in Google Calendar Sync modal if token expired):', e.message);
+      }
+    }
+
+    async function autoSyncHolidaysToGoogleCalendar(startVal, endVal, nameVal) {
+      try {
+        const token = await ensureGCalAccessToken(false);
+        const calId = encodeURIComponent(gcalSyncConfig.calendarId || 'primary');
+        const todayISO = formatDateISO(new Date());
+        const matchingHols = schoolHolidays.filter(h => h.name === nameVal && h.date >= startVal && h.date <= (endVal || startVal) && h.date >= todayISO);
+
+        for (const h of matchingHols) {
+          await upsertSingleEventToGoogleCalendar(
+            token,
+            calId,
+            `holiday::${h.date}`,
+            `[School Holiday] ${h.name}`,
+            h.date,
+            'Non-Work School Holiday from Academic Paper Planner',
+            ''
+          );
+        }
+        gcalSyncConfig.lastSyncedAt = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+        saveGCalConfig();
+      } catch (e) {
+        console.warn('Holiday auto-sync skipped:', e.message);
+      }
+    }
+
+    async function pushAllFutureTasksToGCal() {
+      try {
+        const token = await ensureGCalAccessToken(true);
+        const calId = encodeURIComponent(gcalSyncConfig.calendarId || 'primary');
+        const todayISO = formatDateISO(new Date());
+        const maxYear = Math.max(...availableStartYears, activeStartYear);
+        const futureOccs = getOccurrencesForRange(todayISO, `${maxYear + 1}-06-30`).filter(t => t.gcal);
+
+        if (futureOccs.length === 0) {
+          alert(`No future tasks marked for Google Calendar from today (${todayISO}) onward.`);
+          return;
+        }
+
+        for (const occ of futureOccs) {
+          let descParts = [];
+          if (occ.person) descParts.push(`Person / Group: ${occ.person}`);
+          if (occ.link) descParts.push(`Link: ${occ.link}`);
+          if (occ.notes) descParts.push(occ.notes);
+          const occKey = `${occ.id}::${occ.occurrenceDate}`;
+          await upsertSingleEventToGoogleCalendar(
+            token,
+            calId,
+            occKey,
+            `[${occ.role}] ${occ.title}`,
+            occ.occurrenceDate,
+            descParts.join('\n\n'),
+            occ.link || ''
+          );
+        }
+
+        gcalSyncConfig.lastSyncedAt = new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+        saveGCalConfig();
+        alert(`Synced ${futureOccs.length} future task occurrence(s) to Google Calendar!`);
+      } catch (err) {
+        alert(err.message || 'Could not sync tasks to Google Calendar.');
+      }
+    }
+
+    // --- GOOGLE CALENDAR EXPORT (.ICS FROM TODAY FORWARD & DIRECT URL) ---
+    function openSyncGuideModal() {
+      document.getElementById('exportTodayLabel').innerText = formatDateISO(new Date());
+      updateGCalSyncUIState();
+      document.getElementById('syncGuideModal').classList.remove('hidden');
+    }
+    function closeSyncGuideModal() { document.getElementById('syncGuideModal').classList.add('hidden'); }
+
+    function buildGoogleCalendarUrl(task, dateStr) {
+      const cleanDate = dateStr.replace(/-/g, '');
+      const nextDayObj = parseLocalDate(dateStr);
+      nextDayObj.setDate(nextDayObj.getDate() + 1);
+      const cleanNextDate = formatDateISO(nextDayObj).replace(/-/g, '');
+
+      const title = encodeURIComponent(`[${task.role}] ${task.title}`);
+      let detailParts = [];
+      if (task.person) detailParts.push(`Person / Group: ${task.person}`);
+      if (task.link) detailParts.push(`Link: ${task.link}`);
+      if (task.notes) detailParts.push(task.notes);
+      const details = encodeURIComponent(detailParts.join('\n\n') || 'Scheduled from Academic Paper Planner');
+      return `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${cleanDate}/${cleanNextDate}&details=${details}`;
+    }
+
+    function downloadICSFile(onlyMarkedGcal) {
+      const fromTodayOnly = document.getElementById('exportFromTodayOnly').checked;
+      const todayISO = formatDateISO(new Date());
+
+      const rangeStart = fromTodayOnly ? todayISO : `${activeStartYear}-07-01`;
+      const maxYear = Math.max(...availableStartYears, activeStartYear);
+      const rangeEnd = `${maxYear + 1}-06-30`;
+
+      const allOcc = getOccurrencesForRange(rangeStart, rangeEnd);
+      const filtered = onlyMarkedGcal ? allOcc.filter(t => t.gcal) : allOcc;
+
+      if (filtered.length === 0) {
+        alert(fromTodayOnly 
+          ? `No upcoming tasks found from today (${todayISO}) onward!` 
+          : 'No tasks found to export!');
+        return;
+      }
+
+      let ics = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Academic Paper Planner//EN',
+        'CALSCALE:GREGORIAN'
+      ];
+
+      filtered.forEach((t, idx) => {
+        const dtStart = t.occurrenceDate.replace(/-/g, '');
+        const nextObj = parseLocalDate(t.occurrenceDate);
+        nextObj.setDate(nextObj.getDate() + 1);
+        const dtEnd = formatDateISO(nextObj).replace(/-/g, '');
+
+        ics.push('BEGIN:VEVENT');
+        ics.push(`UID:planner-${t.id}-${dtStart}-${idx}@academicplanner.local`);
+        ics.push(`DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').split('.')[0]}Z`);
+        ics.push(`DTSTART;VALUE=DATE:${dtStart}`);
+        ics.push(`DTEND;VALUE=DATE:${dtEnd}`);
+        ics.push(`SUMMARY:[${t.role}] ${t.title}`);
+        
+        let descParts = [];
+        if (t.person) descParts.push(`Person / Group: ${t.person}`);
+        if (t.link) descParts.push(`Link: ${t.link}`);
+        if (t.notes) descParts.push(t.notes);
+        if (descParts.length > 0) {
+          ics.push(`DESCRIPTION:${descParts.join('\\n\\n').replace(/\n/g, '\\n')}`);
+        }
+        if (t.link) {
+          ics.push(`URL:${t.link}`);
+        }
+        ics.push('END:VEVENT');
+      });
+
+      ics.push('END:VCALENDAR');
+
+      const suffix = fromTodayOnly ? `from_${todayISO}` : `${activeStartYear}_${activeStartYear + 1}`;
+      const blob = new Blob([ics.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `academic_planner_${suffix}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // --- VIEWS & EXECUTIVE SUMMARY ---
+    function switchBinderView(view) {
+      currentView = view;
+
+      const spreads = {
+        planner: document.getElementById('binderSpread'),
+        overview: document.getElementById('overviewBinderSpread'),
+        boss: document.getElementById('bossBinderSpread')
+      };
+
+      const buttons = {
+        planner: document.getElementById('btn-view-planner'),
+        overview: document.getElementById('btn-view-overview'),
+        boss: document.getElementById('btn-view-boss')
+      };
+
+      const activeBtnClass = 'px-3 py-1.5 text-xs font-medium rounded-lg transition-all bg-amber-600 text-white shadow';
+      const inactiveBtnClass = 'px-3 py-1.5 text-xs font-medium text-stone-300 hover:text-white hover:bg-stone-700 rounded-lg transition-all';
+
+      Object.keys(spreads).forEach(key => {
+        if (key === view) {
+          spreads[key].classList.remove('hidden');
+          buttons[key].className = activeBtnClass;
+        } else {
+          spreads[key].classList.add('hidden');
+          buttons[key].className = inactiveBtnClass;
+        }
+      });
+
+      renderMonthTabs();
+
+      if (view === 'planner') renderPlannerSpread();
+      if (view === 'overview') renderTaskOverview();
+      if (view === 'boss') renderBossSheet();
+    }
+
+    function getCategoryNoteKey(roleName) {
+      return `${activeStartYear}::${roleName}`;
+    }
+
+    function handleCategorySummaryNoteInput(roleName, noteVal) {
+      categorySummaryNotes[getCategoryNoteKey(roleName)] = noteVal;
+      saveCategorySummaryNotes();
+      updateBossBriefingText();
+    }
+
+    function renderBossSheet() {
+      const yearStart = `${activeStartYear}-07-01`;
+      const yearEnd = `${activeStartYear + 1}-06-30`;
+      const yearOcc = getOccurrencesForRange(yearStart, yearEnd);
+      const total = yearOcc.length;
+      const completed = yearOcc.filter(t => t.isCompleted).length;
+      const gcal = yearOcc.filter(t => t.gcal).length;
+
+      document.getElementById('bossSheetTitle').innerText = `School Year Executive Summary (${activeStartYear} - ${activeStartYear + 1})`;
+      document.getElementById('statTotalItems').innerText = total;
+      document.getElementById('statCompletedItems').innerText = completed;
+      document.getElementById('statGCalItems').innerText = gcal;
+
+      const roleNames = [...new Set([...customRoles.map(r => r.name), ...yearOcc.map(t => t.role)])];
+      const container = document.getElementById('bossRoleBreakdownList');
+      container.innerHTML = '';
+
+      roleNames.forEach(r => {
+        const rTasks = yearOcc.filter(t => t.role === r);
+        const rDone = rTasks.filter(t => t.isCompleted).length;
+        const rPct = rTasks.length > 0 ? Math.round((rDone / rTasks.length) * 100) : 0;
+        const savedCatNote = categorySummaryNotes[getCategoryNoteKey(r)] || '';
+
+        const row = document.createElement('div');
+        row.className = 'space-y-2 bg-stone-50 p-3.5 rounded-xl border border-stone-300 shadow-sm';
+        row.innerHTML = `
+          <div class="flex justify-between items-center text-xs">
+            <span class="font-bold text-stone-900 font-serif text-sm flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded text-[10px] font-sans ${getPastelRoleBg(r)}">${escapeHtml(r)}</span>
+            </span>
+            <span class="text-stone-700 font-semibold">${rDone} / ${rTasks.length} (${rPct}%)</span>
+          </div>
+          <div class="w-full bg-stone-200 h-2 rounded-full overflow-hidden">
+            <div class="bg-amber-800 h-2 rounded-full transition-all" style="width: ${rPct}%"></div>
+          </div>
+          <div class="pt-1">
+            <div class="flex justify-between items-center mb-1">
+              <label class="text-[10px] font-bold uppercase tracking-wider text-stone-500">Executive Status Note (Included in Briefing)</label>
+              <span class="text-[10px] text-stone-400 italic">Auto-saved</span>
+            </div>
+            <textarea rows="2" placeholder="Add status update, blockers, or key wins for ${escapeHtml(r)}..." class="w-full p-2 text-xs bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-amber-700 resize-none text-stone-800">${escapeHtml(savedCatNote)}</textarea>
+          </div>
+        `;
+        const textarea = row.querySelector('textarea');
+        textarea.addEventListener('input', (e) => handleCategorySummaryNoteInput(r, e.target.value));
+        container.appendChild(row);
+      });
+
+      updateBossBriefingText();
+    }
+
+    function updateBossBriefingText() {
+      const yearStart = `${activeStartYear}-07-01`;
+      const yearEnd = `${activeStartYear + 1}-06-30`;
+      const yearOcc = getOccurrencesForRange(yearStart, yearEnd);
+      const total = yearOcc.length;
+      const completed = yearOcc.filter(t => t.isCompleted).length;
+      const roleNames = [...new Set([...customRoles.map(r => r.name), ...yearOcc.map(t => t.role)])];
+
+      const month = ACADEMIC_YEAR_MONTHS[currentMonthIdx];
+      let brief = `ACADEMIC YEAR EXECUTIVE BRIEFING (${activeStartYear}-${activeStartYear + 1} | ${month.name})\n`;
+      brief += `Phase: ${getEffectiveMonthPhase(month)}\n`;
+      brief += `Overall Year Completion: ${completed}/${total} Scheduled Deliverables (${Math.round((completed/total)*100 || 0)}%)\n\n`;
+
+      brief += `CATEGORY PROGRESS & STATUS UPDATES:\n`;
+      roleNames.forEach(r => {
+        const rTasks = yearOcc.filter(t => t.role === r);
+        const rDone = rTasks.filter(t => t.isCompleted).length;
+        const rPct = rTasks.length > 0 ? Math.round((rDone / rTasks.length) * 100) : 0;
+        const note = (categorySummaryNotes[getCategoryNoteKey(r)] || '').trim();
+        brief += `• ${r}: ${rDone}/${rTasks.length} (${rPct}%)\n`;
+        if (note) {
+          brief += `  Note: ${note}\n`;
+        }
+      });
+
+      brief += `\nRECENTLY COMPLETED DELIVERABLES:\n`;
+      const doneList = yearOcc.filter(t => t.isCompleted).slice(0, 30);
+      if (doneList.length === 0) {
+        brief += `  (No deliverables marked complete yet)\n`;
+      } else {
+        doneList.forEach(t => {
+          const personSuffix = t.person ? ` (${t.person})` : '';
+          brief += `✓ [${t.occurrenceDate}] [${t.role}] ${t.title}${personSuffix}\n`;
+        });
+      }
+
+      document.getElementById('bossBriefTextarea').value = brief;
+    }
+
+    function copyBossBriefing() {
+      const text = document.getElementById('bossBriefTextarea');
+      text.select();
+      navigator.clipboard.writeText(text.value);
+      alert('Executive Briefing copied to clipboard!');
+    }
+
+    function copyAppsScriptCode() {
+      const code = document.getElementById('appsScriptSnippet').innerText;
+      navigator.clipboard.writeText(code);
+      alert('Google Apps Script code copied!');
+    }
+
+    function formatDateNice(dateStr) {
+      const date = parseLocalDate(dateStr);
+      return date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+    }
+  </script>
+</body>
+</html>
