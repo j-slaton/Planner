@@ -10,6 +10,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
+  <script src="https://apis.google.com/js/api.js" async defer></script>
 
   <script>
     tailwind.config = {
@@ -434,7 +435,7 @@
                 <i class="fa-solid fa-circle-notch fa-spin text-[10px]"></i> Saving...
               </span>
             </div>
-            <p class="text-xs text-stone-600 mt-0.5">Click task titles or notes to edit inline, toggle "Share Live" to publish read-only tasks to your boss/coworkers, or expand subtasks.</p>
+            <p class="text-xs text-stone-600 mt-0.5">Click task titles or notes to edit inline, toggle "Share Live" to publish read-only tasks to shared coworkers only, or expand subtasks.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             <button onclick="openTaskModal()" class="edit-only-control px-3.5 py-2 bg-stone-800 hover:bg-stone-900 text-white rounded-lg text-xs font-medium shadow transition-all flex items-center gap-1.5">
@@ -453,6 +454,13 @@
               <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-2.5 text-stone-400"></i>
               <input type="text" id="overviewSearchInput" oninput="renderTaskOverview()" placeholder="Search tasks, subtasks, links, notes, or tags..." class="w-full pl-8 pr-3 py-1.5 bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-amber-700">
             </div>
+
+            <select id="overviewSourceFilter" onchange="renderTaskOverview()" class="bg-indigo-50 border border-indigo-300 rounded-lg px-2.5 py-1.5 font-semibold text-indigo-950 focus:outline-none" title="Choose whether to view your own tasks or specific shared coworker feeds">
+              <option value="MY_TASKS">View: My Tasks Only</option>
+              <option value="MY_SHARED_ONLY">View: My Shared Live Tasks Only</option>
+              <option value="ALL_INCLUDING_SHARED">View: My Tasks + All Shared Coworkers</option>
+              <option value="SHARED_ALL">View: Shared Coworkers Only (All)</option>
+            </select>
 
             <select id="overviewScopeSelect" onchange="renderTaskOverview()" class="bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 font-medium text-stone-800 focus:outline-none">
               <option value="ACTIVE_YEAR">Active School Year</option>
@@ -815,8 +823,8 @@
           <label class="flex items-start gap-2 text-indigo-950 font-semibold cursor-pointer">
             <input type="checkbox" id="inputShareLive" class="rounded text-indigo-700 mt-0.5">
             <span>
-              <i class="fa-solid fa-tower-broadcast text-indigo-700 mr-1"></i> Share Live with Boss / Coworkers (Read-Only)
-              <span class="block text-[10px] font-normal text-stone-600 mt-0.5">Publishes live status updates to your shared Drive feed. Viewers cannot edit or alter your tasks.</span>
+              <i class="fa-solid fa-tower-broadcast text-indigo-700 mr-1"></i> Share Live with Shared Coworkers Only (Read-Only)
+              <span class="block text-[10px] font-normal text-stone-600 mt-0.5">Publishes live status updates strictly to the coworker emails you authorize. Viewers cannot edit or alter your tasks.</span>
             </span>
           </label>
         </div>
@@ -1078,19 +1086,19 @@
         </div>
       </div>
 
-      <!-- LIVE COWORKER READ-ONLY TASK SHARING & SUBSCRIPTIONS -->
+      <!-- LIVE SHARED COWORKERS ONLY READ-ONLY TASK SHARING & SUBSCRIPTIONS -->
       <div id="teamLiveSharingSection" class="bg-indigo-50 border border-indigo-300 rounded-xl p-4 space-y-3 text-xs">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h4 class="font-serif font-bold text-sm text-indigo-950 flex items-center gap-1.5">
-              <i class="fa-solid fa-lock text-indigo-700"></i> Live Coworker &amp; Boss Read-Only Task Sharing
+              <i class="fa-solid fa-lock text-indigo-700"></i> Shared Coworkers Only — Live Read-Only Task Sharing
             </h4>
-            <p class="text-[11px] text-stone-600">Share tasks marked <strong>"Share Live"</strong> as a live, read-only Google Drive feed—and subscribe to coworkers' shared feeds to view them in your calendar overlay.</p>
+            <p class="text-[11px] text-stone-600">Share tasks marked <strong>"Share Live"</strong> strictly with your authorized coworkers as a read-only feed—and subscribe to coworkers' shared feeds to view them in your calendar &amp; Task Overview.</p>
           </div>
           <span id="sharedFeedPublishStatusBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white text-indigo-900 border border-indigo-300">Not Published</span>
         </div>
 
-        <!-- 1. Publish Your Live Read-Only Feed (For Your Boss / Team) -->
+        <!-- 1. Publish Your Live Read-Only Feed (For Shared Coworkers Only) -->
         <div class="bg-white p-3 rounded-lg border border-indigo-200 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="font-bold text-stone-800"><i class="fa-solid fa-tower-broadcast text-indigo-700 mr-1"></i> 1. Share My Live Tasks (Read-Only Feed)</span>
@@ -1103,8 +1111,8 @@
               <input type="text" id="mySharedDisplayNameInput" onchange="saveSharedFeedSettings()" placeholder="e.g., Jordan Lee (Data Lead)" class="w-full p-1.5 bg-stone-50 border border-stone-300 rounded text-xs focus:outline-none focus:border-indigo-600">
             </div>
             <div>
-              <label class="block text-[10px] font-bold text-stone-600 mb-0.5">Viewer Emails (Boss / Coworkers - Read-Only)</label>
-              <input type="text" id="mySharedViewerEmailsInput" onchange="saveSharedFeedSettings()" placeholder="boss@school.org, teammate@school.org" class="w-full p-1.5 bg-stone-50 border border-stone-300 rounded text-xs focus:outline-none focus:border-indigo-600">
+              <label class="block text-[10px] font-bold text-stone-600 mb-0.5">Authorized Coworker Emails (Shared Coworkers Only - Read-Only)</label>
+              <input type="text" id="mySharedViewerEmailsInput" onchange="saveSharedFeedSettings()" placeholder="coworker1@school.org, coworker2@school.org" class="w-full p-1.5 bg-stone-50 border border-stone-300 rounded text-xs focus:outline-none focus:border-indigo-600">
             </div>
           </div>
 
@@ -1123,19 +1131,20 @@
           </div>
         </div>
 
-        <!-- 2. Subscribe to Coworkers' Shared Feeds (For Secondary Account / Boss View) -->
+        <!-- 2. Subscribe to Coworkers' Shared Feeds (Shared Coworkers Only) -->
         <div class="bg-white p-3 rounded-lg border border-indigo-200 space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="font-bold text-stone-800"><i class="fa-solid fa-users-viewfinder text-indigo-700 mr-1"></i> 2. Subscribe to Coworker Shared Feeds</span>
+            <span class="font-bold text-stone-800"><i class="fa-solid fa-users-viewfinder text-indigo-700 mr-1"></i> 2. Subscribe to Shared Coworkers Only Feeds</span>
             <div class="flex items-center gap-2">
-              <button type="button" onclick="autoDiscoverSharedCoworkerFeeds()" class="text-[10px] font-semibold text-indigo-800 bg-indigo-100 hover:bg-indigo-200 border border-indigo-300 px-2 py-0.5 rounded">
-                <i class="fa-solid fa-magnifying-glass mr-0.5"></i> Auto-Discover Shared With Me
+              <button type="button" onclick="openGoogleDriveFeedPicker()" class="text-[10px] font-semibold text-indigo-800 bg-indigo-100 hover:bg-indigo-200 border border-indigo-300 px-2 py-0.5 rounded" title="Select a shared coworker feed file from Google Drive without granting full Drive access">
+                <i class="fa-brands fa-google-drive mr-0.5"></i> Pick Shared File
               </button>
               <button type="button" onclick="refreshAllSubscribedCoworkerFeeds(true)" class="text-[10px] font-semibold text-emerald-800 bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 px-2 py-0.5 rounded">
                 <i class="fa-solid fa-arrows-rotate mr-0.5"></i> Refresh All
               </button>
             </div>
           </div>
+          <p class="text-[10px] text-stone-500">Uses scoped <code class="font-mono">drive.file</code> access only (no full Drive access). Paste a coworker's Feed ID below or click <strong>Pick Shared File</strong>.</p>
 
           <form onsubmit="handleSubscribeCoworkerFeed(event)" class="flex flex-col sm:flex-row gap-1.5">
             <input type="text" id="subscribeCoworkerFileIdInput" required placeholder="Paste Coworker Feed ID or Google Drive Share Link..." class="flex-1 p-1.5 bg-stone-50 border border-stone-300 rounded font-mono text-[11px] focus:outline-none focus:border-indigo-600">
@@ -2657,7 +2666,7 @@
             : '';
 
           const sharedLiveBadge = (!t.isSubtaskOccurrence && t.shareLive)
-            ? `<span class="text-[9px] font-semibold text-indigo-900 bg-indigo-100/90 px-1.5 py-0.2 rounded border border-indigo-300 inline-flex items-center gap-1" title="Shared live as read-only with coworkers/boss"><i class="fa-solid fa-tower-broadcast text-[8px]"></i> Shared Live</span>`
+            ? `<span class="text-[9px] font-semibold text-indigo-900 bg-indigo-100/90 px-1.5 py-0.2 rounded border border-indigo-300 inline-flex items-center gap-1" title="Shared live as read-only with shared coworkers only"><i class="fa-solid fa-tower-broadcast text-[8px]"></i> Shared Live</span>`
             : '';
 
           const parentTaskPill = t.isSubtaskOccurrence
@@ -2709,7 +2718,7 @@
             `
             : `
               <div class="edit-only-control flex items-center gap-1 opacity-75 group-hover:opacity-100 transition-opacity shrink-0">
-                <button onclick="toggleTaskShareLive('${t.id}')" title="${t.shareLive ? 'Shared Live with Coworkers/Boss (Click to unshare)' : 'Share Live (Read-Only) with Coworkers/Boss'}" class="${t.shareLive ? 'text-indigo-700 hover:text-indigo-950' : 'text-stone-400 hover:text-indigo-700'} p-1">
+                <button onclick="toggleTaskShareLive('${t.id}')" title="${t.shareLive ? 'Shared Live with Shared Coworkers Only (Click to unshare)' : 'Share Live (Read-Only) with Shared Coworkers Only'}" class="${t.shareLive ? 'text-indigo-700 hover:text-indigo-950' : 'text-stone-400 hover:text-indigo-700'} p-1">
                   <i class="fa-solid fa-tower-broadcast text-[11px]"></i>
                 </button>
                 <button onclick="toggleTaskGCalMark('${t.id}')" title="${t.gcal ? 'Marked for Google Calendar (Click to unmark)' : 'Mark for Google Calendar Sync'}" class="${t.gcal ? 'text-sky-700 hover:text-sky-950' : 'text-stone-400 hover:text-sky-700'} p-1">
@@ -3500,6 +3509,7 @@
 
     function renderTaskOverview() {
       const searchQ = (document.getElementById('overviewSearchInput').value || '').trim().toLowerCase();
+      const sourceVal = document.getElementById('overviewSourceFilter')?.value || 'MY_TASKS';
       const scopeVal = document.getElementById('overviewScopeSelect').value;
       const roleVal = document.getElementById('overviewRoleFilter').value;
       const personVal = document.getElementById('overviewPersonFilter').value;
@@ -3514,7 +3524,9 @@
 
       document.getElementById('btnRollForwardAnnual').innerHTML = `<i class="fa-solid fa-forward-step"></i> Roll Forward Annual Tasks (${activeStartYear + 1}-${activeStartYear + 2})`;
 
-      const baseScopeTasks = plannerTasks.filter(t => {
+      const sourceTaskPool = getCombinedOverviewTaskPool(sourceVal);
+
+      const baseScopeTasks = sourceTaskPool.filter(t => {
         if (scopeVal === 'ACTIVE_YEAR') {
           const tStart = t.date || '';
           const tEnd = (t.frequency && t.frequency !== 'once' && t.repeatEnd) ? t.repeatEnd : tStart;
@@ -3524,7 +3536,7 @@
         if (personVal !== 'ALL' && (t.person || '') !== personVal) return false;
         if (searchQ) {
           const subText = (t.subtasks || []).map(s => `${s.text} ${s.link || ''} ${s.date || ''}`).join(' ');
-          const hay = [t.title, t.role, t.person || '', t.notes || '', t.link || '', subText, ...(t.tags || [])].join(' ').toLowerCase();
+          const hay = [t.title, t.role, t.person || '', t.coworkerOwner || '', t.notes || '', t.link || '', subText, ...(t.tags || [])].join(' ').toLowerCase();
           if (!hay.includes(searchQ)) return false;
         }
         return true;
@@ -3599,14 +3611,18 @@
       const allKnownPeople = getAllKnownPeopleGroups();
 
       filteredTasks.forEach(t => {
+        const isSharedRow = !!t.isCoworkerShared;
+        const rowKey = isSharedRow ? `shared_${t.coworkerFeedId}_${t.id}` : t.id;
         const isRecurring = t.frequency && t.frequency !== 'once';
         const subtasks = Array.isArray(t.subtasks) ? t.subtasks : [];
         const subDoneCount = subtasks.filter(s => s.completed).length;
         const scheduledSubCount = subtasks.filter(s => !!s.date).length;
-        const isExpanded = expandedSubtaskTaskIds.has(t.id);
+        const isExpanded = expandedSubtaskTaskIds.has(rowKey);
 
         const tr = document.createElement('tr');
-        tr.className = 'hover:bg-amber-50/40 transition-colors align-top';
+        tr.className = isSharedRow
+          ? 'bg-indigo-50/35 hover:bg-indigo-50/70 transition-colors align-top'
+          : 'hover:bg-amber-50/40 transition-colors align-top';
 
         // 1. Role Quick-Action Popover
         const isRolePopOpen = activeOverviewPopover?.type === 'role' && activeOverviewPopover?.taskId === t.id;
@@ -3670,25 +3686,29 @@
 
         const curStatus = getEffectiveTaskStatus(t);
         const stMeta = TASK_STATUS_META[curStatus] || TASK_STATUS_META['Not Started'];
-        const statusCellHtml = `
-          <select onchange="updateTaskProgressionStatus('${t.id}', this.value)" class="p-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer focus:outline-none ${stMeta.badge}" title="Change Progression Status">
-            ${Object.keys(TASK_STATUS_META).map(st => `<option value="${st}" ${st === curStatus ? 'selected' : ''} class="bg-white text-stone-900">${st}</option>`).join('')}
-          </select>
-        `;
+        const statusCellHtml = isSharedRow
+          ? `<span class="inline-flex items-center gap-1 px-2 py-1 rounded-lg border text-[11px] font-semibold ${stMeta.badge}"><i class="fa-solid fa-lock text-[9px] opacity-70"></i> ${escapeHtml(curStatus)}</span>`
+          : `
+            <select onchange="updateTaskProgressionStatus('${t.id}', this.value)" class="p-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer focus:outline-none ${stMeta.badge}" title="Change Progression Status">
+              ${Object.keys(TASK_STATUS_META).map(st => `<option value="${st}" ${st === curStatus ? 'selected' : ''} class="bg-white text-stone-900">${st}</option>`).join('')}
+            </select>
+          `;
 
         const peopleOptions = [
           `<option value="" ${!t.person ? 'selected' : ''}>-- Unassigned --</option>`,
           ...allKnownPeople.map(p => `<option value="${escapeHtml(p)}" ${t.person === p ? 'selected' : ''}>${escapeHtml(p)}</option>`)
         ].join('');
-        const personCellHtml = `
-          <select onchange="updateTaskInlinePerson('${t.id}', this.value)" class="p-1.5 bg-stone-50 hover:bg-stone-100 border border-stone-300 rounded-lg text-[11px] font-medium text-stone-800 max-w-[165px] cursor-pointer focus:outline-none focus:border-amber-700" title="Assign Person or Collaborating Group">
-            ${peopleOptions}
-          </select>
-        `;
+        const personCellHtml = isSharedRow
+          ? `<span class="text-[11px] font-medium text-stone-700">${t.person ? escapeHtml(t.person) : '<span class="text-stone-400 italic">—</span>'}</span>`
+          : `
+            <select onchange="updateTaskInlinePerson('${t.id}', this.value)" class="p-1.5 bg-stone-50 hover:bg-stone-100 border border-stone-300 rounded-lg text-[11px] font-medium text-stone-800 max-w-[165px] cursor-pointer focus:outline-none focus:border-amber-700" title="Assign Person or Collaborating Group">
+              ${peopleOptions}
+            </select>
+          `;
 
         const subtaskBadgeText = subtasks.length > 0
           ? `<i class="fa-solid fa-list-check text-[9px]"></i> ${subDoneCount}/${subtasks.length} Subtasks${scheduledSubCount > 0 ? ` (${scheduledSubCount} on cal)` : ''}`
-          : `<i class="fa-solid fa-plus text-[9px]"></i> Subtasks`;
+          : (isSharedRow ? '' : `<i class="fa-solid fa-plus text-[9px]"></i> Subtasks`);
 
         const subtaskBadgeClass = subtasks.length > 0 && subDoneCount === subtasks.length
           ? 'bg-emerald-100 text-emerald-900 border-emerald-300 font-semibold'
@@ -3696,83 +3716,154 @@
             ? 'bg-amber-100 text-amber-950 border-amber-400 font-semibold'
             : 'bg-stone-100 hover:bg-stone-200 text-stone-600 border-stone-300';
 
-        tr.innerHTML = `
-          <td class="py-2.5 px-3 max-w-[340px]">
-            <!-- Click-to-Edit Task Title -->
-            <div onclick="startInlineOverviewTitleEdit('${t.id}', this)" title="Click to edit task name inline" class="font-semibold text-stone-900 px-1.5 py-0.5 -ml-1.5 rounded hover:bg-stone-200/70 cursor-text transition-colors break-words">
-              ${escapeHtml(t.title)}
-            </div>
-
-            <!-- Click-to-Edit Task Notes / Description -->
-            <div onclick="startInlineOverviewNotesEdit('${t.id}', this)" title="Click to edit task notes inline" class="text-[11px] px-1.5 py-0.5 -ml-1.5 mt-0.5 rounded hover:bg-stone-200/70 cursor-text transition-colors break-words ${t.notes ? 'text-stone-600 italic' : 'text-stone-400 italic'}">
-              ${t.notes ? linkifyText(t.notes) : 'Click to add description or notes...'}
-            </div>
-
-            <!-- Metadata Badges & Quick-Action Popover Triggers -->
-            <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-              <!-- Role Quick-Action Popover Trigger -->
-              <div class="relative overview-popover-anchor">
-                <button type="button" onclick="toggleOverviewPopover(event, 'role', '${t.id}')" title="Click to switch role/category" class="text-[10px] px-2 py-0.5 rounded-md inline-flex items-center gap-1 cursor-pointer hover:brightness-95 transition-all ${getPastelRoleBg(t.role)}">
-                  <span>${escapeHtml(t.role)}</span>
-                  <i class="fa-solid fa-chevron-down text-[8px] opacity-60"></i>
-                </button>
-                ${rolePopoverHtml}
+        if (isSharedRow) {
+          tr.innerHTML = `
+            <td class="py-2.5 px-3 max-w-[340px]">
+              <div class="flex items-start gap-1.5">
+                <i class="fa-solid fa-lock text-indigo-700 text-[10px] mt-1 shrink-0" title="Read-Only Shared Coworker Task"></i>
+                <div class="font-semibold text-stone-900 break-words ${t.completed ? 'line-through text-stone-400' : ''}">
+                  ${escapeHtml(t.title)}
+                </div>
+              </div>
+              ${t.notes ? `<div class="text-[11px] text-stone-600 italic mt-0.5 pl-4 break-words">${linkifyText(t.notes)}</div>` : ''}
+              <div class="mt-1.5 pl-4 flex flex-wrap items-center gap-1.5">
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-950 border border-indigo-300 inline-flex items-center gap-1">
+                  <i class="fa-solid fa-user-shield text-[8px]"></i> ${escapeHtml(t.coworkerOwner)}
+                </span>
+                <span class="text-[10px] px-2 py-0.5 rounded-md ${getPastelRoleBg(t.role)}">${escapeHtml(t.role)}</span>
+                ${subtasks.length > 0 ? `<button type="button" onclick="toggleOverviewSubtasksDrawer('${rowKey}')" class="text-[10px] px-2 py-0.5 rounded-md border inline-flex items-center gap-1 ${subtaskBadgeClass}">${subtaskBadgeText}</button>` : ''}
+                ${t.startTime ? `<span class="text-[9px] font-bold text-indigo-950 bg-indigo-100 px-1.5 py-0.5 rounded border border-indigo-300"><i class="fa-regular fa-clock text-[8px]"></i> ${escapeHtml(formatTime12h(t.startTime))}${t.endTime ? '–' + escapeHtml(formatTime12h(t.endTime)) : ''}</span>` : ''}
+                ${t.link ? `<a href="${escapeHtml(t.link)}" target="_blank" class="text-[9px] text-blue-700 hover:underline"><i class="fa-solid fa-link"></i> Link</a>` : ''}
+              </div>
+            </td>
+            <td class="py-2.5 px-3">${statusCellHtml}</td>
+            <td class="py-2.5 px-3">${personCellHtml}</td>
+            <td class="py-2.5 px-3">
+              <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-indigo-200 bg-white text-[11px] font-medium text-stone-800 whitespace-nowrap">
+                <i class="fa-regular fa-calendar text-indigo-700"></i>
+                <span>${escapeHtml(dateLabelDisplay)}</span>
+                ${isRecurring ? `<span class="text-[9px] uppercase font-bold px-1 py-0.2 rounded bg-indigo-100 text-indigo-900">${escapeHtml(t.frequency)}</span>` : ''}
+              </span>
+            </td>
+            <td class="py-2.5 px-3 text-center">
+              <span class="text-[10px] font-semibold text-indigo-800 bg-indigo-100/80 border border-indigo-200 px-2 py-0.5 rounded">Read-Only</span>
+            </td>
+            <td class="py-2.5 px-3 text-right whitespace-nowrap">
+              <button onclick="jumpToTaskInPlanner('${t.date}')" title="View in Planner Calendar" class="text-indigo-700 hover:text-indigo-950 p-1">
+                <i class="fa-solid fa-calendar-day"></i>
+              </button>
+            </td>
+          `;
+        } else {
+          tr.innerHTML = `
+            <td class="py-2.5 px-3 max-w-[340px]">
+              <!-- Click-to-Edit Task Title -->
+              <div onclick="startInlineOverviewTitleEdit('${t.id}', this)" title="Click to edit task name inline" class="font-semibold text-stone-900 px-1.5 py-0.5 -ml-1.5 rounded hover:bg-stone-200/70 cursor-text transition-colors break-words">
+                ${escapeHtml(t.title)}
               </div>
 
-              <!-- Interactive Subtasks Drawer Toggle -->
-              <button type="button" onclick="toggleOverviewSubtasksDrawer('${t.id}')" class="text-[10px] px-2 py-0.5 rounded-md border inline-flex items-center gap-1 transition-colors ${subtaskBadgeClass}">
-                ${subtaskBadgeText}
+              <!-- Click-to-Edit Task Notes / Description -->
+              <div onclick="startInlineOverviewNotesEdit('${t.id}', this)" title="Click to edit task notes inline" class="text-[11px] px-1.5 py-0.5 -ml-1.5 mt-0.5 rounded hover:bg-stone-200/70 cursor-text transition-colors break-words ${t.notes ? 'text-stone-600 italic' : 'text-stone-400 italic'}">
+                ${t.notes ? linkifyText(t.notes) : 'Click to add description or notes...'}
+              </div>
+
+              <!-- Metadata Badges & Quick-Action Popover Triggers -->
+              <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <!-- Role Quick-Action Popover Trigger -->
+                <div class="relative overview-popover-anchor">
+                  <button type="button" onclick="toggleOverviewPopover(event, 'role', '${t.id}')" title="Click to switch role/category" class="text-[10px] px-2 py-0.5 rounded-md inline-flex items-center gap-1 cursor-pointer hover:brightness-95 transition-all ${getPastelRoleBg(t.role)}">
+                    <span>${escapeHtml(t.role)}</span>
+                    <i class="fa-solid fa-chevron-down text-[8px] opacity-60"></i>
+                  </button>
+                  ${rolePopoverHtml}
+                </div>
+
+                <!-- Interactive Subtasks Drawer Toggle -->
+                <button type="button" onclick="toggleOverviewSubtasksDrawer('${t.id}')" class="text-[10px] px-2 py-0.5 rounded-md border inline-flex items-center gap-1 transition-colors ${subtaskBadgeClass}">
+                  ${subtaskBadgeText}
+                </button>
+
+                <!-- Share Live Read-Only Quick Toggle -->
+                <button type="button" onclick="toggleTaskShareLive('${t.id}')" title="Toggle whether this task is published to your live read-only shared coworkers feed" class="text-[9px] px-1.5 py-0.5 rounded border inline-flex items-center gap-1 ${t.shareLive ? 'bg-indigo-100 text-indigo-950 border-indigo-300 font-semibold' : 'bg-stone-100 text-stone-400 border-stone-200 hover:text-indigo-800'}">
+                  <i class="fa-solid fa-tower-broadcast text-[8px]"></i> ${t.shareLive ? 'Shared Live' : 'Private'}
+                </button>
+
+                ${t.startTime ? `<span class="text-[9px] font-bold text-amber-950 bg-amber-200/80 px-1.5 py-0.5 rounded border border-amber-300"><i class="fa-regular fa-clock text-[8px]"></i> ${escapeHtml(formatTime12h(t.startTime))}${t.endTime ? '–' + escapeHtml(formatTime12h(t.endTime)) : ''}</span>` : ''}
+                <button onclick="toggleTaskGCalMark('${t.id}')" title="Toggle Google Calendar Sync Mark" class="text-[9px] px-1.5 py-0.5 rounded border ${t.gcal ? 'bg-sky-100 text-sky-900 border-sky-300 font-semibold' : 'bg-stone-100 text-stone-400 border-stone-200'}"><i class="fa-brands fa-google text-[8px]"></i> ${t.gcal ? 'GCal' : 'Off'}</button>
+                ${t.link ? `<a href="${escapeHtml(t.link)}" target="_blank" class="text-[9px] text-blue-700 hover:underline"><i class="fa-solid fa-link"></i> Link</a>` : ''}
+              </div>
+            </td>
+
+            <td class="py-2.5 px-3">${statusCellHtml}</td>
+            <td class="py-2.5 px-3">${personCellHtml}</td>
+
+            <!-- Start -> End Date Range Quick-Action Popover Trigger -->
+            <td class="py-2.5 px-3">
+              <div class="relative overview-popover-anchor inline-block">
+                <button type="button" onclick="toggleOverviewPopover(event, 'dates', '${t.id}')" title="Click to edit start & end date range" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-stone-300 bg-stone-50 hover:bg-amber-50 hover:border-amber-400 text-[11px] font-medium text-stone-800 transition-colors whitespace-nowrap">
+                  <i class="fa-regular fa-calendar text-amber-800"></i>
+                  <span>${escapeHtml(dateLabelDisplay)}</span>
+                  ${isRecurring ? `<span class="text-[9px] uppercase font-bold px-1 py-0.2 rounded bg-amber-100 text-amber-900 border border-amber-200">${escapeHtml(t.frequency)}</span>` : ''}
+                </button>
+                ${datePopoverHtml}
+              </div>
+            </td>
+
+            <td class="py-2.5 px-3 text-center">
+              <input type="checkbox" ${t.annualDefault ? 'checked' : ''} onchange="toggleTaskAnnualDefault('${t.id}', this.checked)" class="w-4 h-4 text-emerald-800 rounded border-stone-400 cursor-pointer" title="Include in 1-Click Annual Rollover">
+            </td>
+
+            <td class="py-2.5 px-3 text-right whitespace-nowrap">
+              <button onclick="jumpToTaskInPlanner('${t.date}')" title="Open in Planner" class="text-stone-500 hover:text-amber-800 p-1">
+                <i class="fa-solid fa-calendar-day"></i>
               </button>
-
-              <!-- Share Live Read-Only Quick Toggle -->
-              <button type="button" onclick="toggleTaskShareLive('${t.id}')" title="Toggle whether this task is published to your live read-only coworker/boss feed" class="text-[9px] px-1.5 py-0.5 rounded border inline-flex items-center gap-1 ${t.shareLive ? 'bg-indigo-100 text-indigo-950 border-indigo-300 font-semibold' : 'bg-stone-100 text-stone-400 border-stone-200 hover:text-indigo-800'}">
-                <i class="fa-solid fa-tower-broadcast text-[8px]"></i> ${t.shareLive ? 'Shared Live' : 'Private'}
+              <button onclick="duplicateTask('${t.id}')" title="Duplicate / Copy Task" class="edit-only-control text-stone-500 hover:text-emerald-800 p-1">
+                <i class="fa-regular fa-copy"></i>
               </button>
-
-              ${t.startTime ? `<span class="text-[9px] font-bold text-amber-950 bg-amber-200/80 px-1.5 py-0.5 rounded border border-amber-300"><i class="fa-regular fa-clock text-[8px]"></i> ${escapeHtml(formatTime12h(t.startTime))}${t.endTime ? '–' + escapeHtml(formatTime12h(t.endTime)) : ''}</span>` : ''}
-              <button onclick="toggleTaskGCalMark('${t.id}')" title="Toggle Google Calendar Sync Mark" class="text-[9px] px-1.5 py-0.5 rounded border ${t.gcal ? 'bg-sky-100 text-sky-900 border-sky-300 font-semibold' : 'bg-stone-100 text-stone-400 border-stone-200'}"><i class="fa-brands fa-google text-[8px]"></i> ${t.gcal ? 'GCal' : 'Off'}</button>
-              ${t.link ? `<a href="${escapeHtml(t.link)}" target="_blank" class="text-[9px] text-blue-700 hover:underline"><i class="fa-solid fa-link"></i> Link</a>` : ''}
-            </div>
-          </td>
-
-          <td class="py-2.5 px-3">${statusCellHtml}</td>
-          <td class="py-2.5 px-3">${personCellHtml}</td>
-
-          <!-- Start -> End Date Range Quick-Action Popover Trigger -->
-          <td class="py-2.5 px-3">
-            <div class="relative overview-popover-anchor inline-block">
-              <button type="button" onclick="toggleOverviewPopover(event, 'dates', '${t.id}')" title="Click to edit start & end date range" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-stone-300 bg-stone-50 hover:bg-amber-50 hover:border-amber-400 text-[11px] font-medium text-stone-800 transition-colors whitespace-nowrap">
-                <i class="fa-regular fa-calendar text-amber-800"></i>
-                <span>${escapeHtml(dateLabelDisplay)}</span>
-                ${isRecurring ? `<span class="text-[9px] uppercase font-bold px-1 py-0.2 rounded bg-amber-100 text-amber-900 border border-amber-200">${escapeHtml(t.frequency)}</span>` : ''}
+              <button onclick="openEditTaskModal('${t.id}')" title="Edit Full Task Details" class="edit-only-control text-stone-500 hover:text-stone-900 p-1">
+                <i class="fa-solid fa-pen-to-square"></i>
               </button>
-              ${datePopoverHtml}
-            </div>
-          </td>
-
-          <td class="py-2.5 px-3 text-center">
-            <input type="checkbox" ${t.annualDefault ? 'checked' : ''} onchange="toggleTaskAnnualDefault('${t.id}', this.checked)" class="w-4 h-4 text-emerald-800 rounded border-stone-400 cursor-pointer" title="Include in 1-Click Annual Rollover">
-          </td>
-
-          <td class="py-2.5 px-3 text-right whitespace-nowrap">
-            <button onclick="jumpToTaskInPlanner('${t.date}')" title="Open in Planner" class="text-stone-500 hover:text-amber-800 p-1">
-              <i class="fa-solid fa-calendar-day"></i>
-            </button>
-            <button onclick="duplicateTask('${t.id}')" title="Duplicate / Copy Task" class="edit-only-control text-stone-500 hover:text-emerald-800 p-1">
-              <i class="fa-regular fa-copy"></i>
-            </button>
-            <button onclick="openEditTaskModal('${t.id}')" title="Edit Full Task Details" class="edit-only-control text-stone-500 hover:text-stone-900 p-1">
-              <i class="fa-solid fa-pen-to-square"></i>
-            </button>
-            <button onclick="deleteTask('${t.id}')" title="Delete Task" class="edit-only-control text-stone-500 hover:text-rose-700 p-1">
-              <i class="fa-solid fa-trash-can"></i>
-            </button>
-          </td>
-        `;
+              <button onclick="deleteTask('${t.id}')" title="Delete Task" class="edit-only-control text-stone-500 hover:text-rose-700 p-1">
+                <i class="fa-solid fa-trash-can"></i>
+              </button>
+            </td>
+          `;
+        }
         tbody.appendChild(tr);
 
         // 3. Expanded Interactive Checklists & Subtasks Row
-        if (isExpanded) {
+        if (isExpanded && isSharedRow) {
+          const subTr = document.createElement('tr');
+          subTr.className = 'bg-indigo-50/40';
+          const pctSub = subtasks.length === 0 ? 0 : Math.round((subDoneCount / subtasks.length) * 100);
+          subTr.innerHTML = `
+            <td colspan="6" class="px-6 py-3 border-b border-indigo-200">
+              <div class="bg-white/95 border border-indigo-200 rounded-xl p-3.5 space-y-2 max-w-3xl shadow-sm">
+                <div class="flex items-center justify-between gap-3">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-950 flex items-center gap-1.5">
+                    <i class="fa-solid fa-lock text-indigo-700"></i> Shared Subtasks Checklist (Read-Only)
+                  </span>
+                  <span class="text-[10px] font-bold text-indigo-900">${pctSub}% (${subDoneCount}/${subtasks.length})</span>
+                </div>
+                <ul class="divide-y divide-stone-100">
+                  ${subtasks.map(st => `
+                    <li class="py-1.5 px-2 flex items-center justify-between gap-2 text-xs">
+                      <div class="flex items-center gap-2 min-w-0">
+                        <input type="checkbox" ${st.completed ? 'checked' : ''} disabled class="w-3.5 h-3.5 text-indigo-700 rounded border-stone-400">
+                        <span class="${st.completed ? 'line-through text-stone-400' : 'text-stone-800'} break-words">${linkifyText(st.text)}</span>
+                      </div>
+                      <div class="flex items-center gap-1.5 shrink-0">
+                        ${st.link ? `<a href="${escapeHtml(st.link)}" target="_blank" class="text-[10px] text-blue-800 bg-blue-100 px-1.5 py-0.2 rounded border border-blue-300">Link</a>` : ''}
+                        ${st.date ? `<span class="text-[10px] font-semibold text-indigo-950 bg-indigo-100 px-1.5 py-0.2 rounded border border-indigo-300">${escapeHtml(formatShortDisplayDate(st.date))}</span>` : ''}
+                      </div>
+                    </li>
+                  `).join('')}
+                </ul>
+              </div>
+            </td>
+          `;
+          tbody.appendChild(subTr);
+        } else if (isExpanded) {
           const subTr = document.createElement('tr');
           subTr.className = 'bg-amber-50/40';
           const pctSub = subtasks.length === 0 ? 0 : Math.round((subDoneCount / subtasks.length) * 100);
@@ -5127,6 +5218,104 @@
       renderPlannerSpread();
     }
 
+    function syncOverviewSourceDropdown(subs) {
+      const sel = document.getElementById('overviewSourceFilter');
+      if (!sel) return;
+      const prevVal = sel.value || 'MY_TASKS';
+      sel.innerHTML = `
+        <option value="MY_TASKS">View: My Tasks Only</option>
+        <option value="MY_SHARED_ONLY">View: My Shared Live Tasks Only</option>
+        <option value="ALL_INCLUDING_SHARED">View: My Tasks + All Shared Coworkers</option>
+        <option value="SHARED_ALL">View: Shared Coworkers Only (All)</option>
+      `;
+      (subs || []).forEach(sub => {
+        const label = sub.label || sub.ownerName || 'Coworker';
+        const opt = document.createElement('option');
+        opt.value = `FEED:${sub.fileId}`;
+        opt.innerText = `Shared Coworker: ${label}`;
+        sel.appendChild(opt);
+      });
+      if ([...sel.options].some(o => o.value === prevVal)) {
+        sel.value = prevVal;
+      } else {
+        sel.value = 'MY_TASKS';
+      }
+    }
+
+    function openGoogleDriveFeedPicker() {
+      if (!hasValidGCalToken()) {
+        alert('Please click "Connect & Sync" in the Google Cloud section above first.');
+        return;
+      }
+      if (!window.gapi) {
+        alert('Google Picker library is still loading. You can paste the Feed ID directly into the box below.');
+        return;
+      }
+      gapi.load('picker', () => {
+        try {
+          const view = new google.picker.DocsView(google.picker.ViewId.DOCS)
+            .setIncludeFolders(false)
+            .setQuery('academic_planner_shared_feed.json');
+          const picker = new google.picker.PickerBuilder()
+            .addView(view)
+            .setOAuthToken(gcalAccessToken)
+            .setTitle('Select Shared Coworker Feed (Read-Only)')
+            .setCallback(async (data) => {
+              if (data.action === google.picker.Action.PICKED && data.docs && data.docs.length > 0) {
+                const doc = data.docs[0];
+                const fileId = doc.id;
+                if (!Array.isArray(sharedFeedConfig.subscriptions)) sharedFeedConfig.subscriptions = [];
+                if (!sharedFeedConfig.subscriptions.some(s => s.fileId === fileId)) {
+                  sharedFeedConfig.subscriptions.push({
+                    fileId,
+                    label: '',
+                    ownerName: 'Coworker',
+                    lastFetchedAt: '',
+                    tasks: []
+                  });
+                }
+                sharedFeedConfig.showOverlay = true;
+                saveSharedFeedConfig();
+                updateSharedFeedUIState();
+                await fetchSingleCoworkerFeed(fileId, true);
+                if (currentView === 'overview') renderTaskOverview();
+              }
+            })
+            .build();
+          picker.setVisible(true);
+        } catch (err) {
+          alert('Could not open file picker: ' + err.message + '. Paste the Feed ID directly in the box below instead.');
+        }
+      });
+    }
+
+    function getCombinedOverviewTaskPool(sourceVal) {
+      const ownTasks = plannerTasks.map(t => ({ ...t, isCoworkerShared: false }));
+      if (sourceVal === 'MY_TASKS') return ownTasks;
+      if (sourceVal === 'MY_SHARED_ONLY') return ownTasks.filter(t => !!t.shareLive);
+
+      const subs = Array.isArray(sharedFeedConfig.subscriptions) ? sharedFeedConfig.subscriptions : [];
+      let sharedTasks = [];
+      subs.forEach(sub => {
+        if (sourceVal.startsWith('FEED:') && sourceVal !== `FEED:${sub.fileId}`) return;
+        const ownerLabel = sub.label || sub.ownerName || 'Coworker';
+        (sub.tasks || []).forEach(st => {
+          sharedTasks.push({
+            ...st,
+            isCoworkerShared: true,
+            coworkerOwner: ownerLabel,
+            coworkerFeedId: sub.fileId,
+            subtasks: Array.isArray(st.subtasks) ? st.subtasks.map(normalizeSubtask) : []
+          });
+        });
+      });
+
+      if (sourceVal === 'SHARED_ALL' || sourceVal.startsWith('FEED:')) {
+        return sharedTasks;
+      }
+      return [...ownTasks, ...sharedTasks];
+    }
+
     function updateSharedFeedUIState() {
       const sharedTasksCount = plannerTasks.filter(t => !!t.shareLive).length;
       const countLabel = document.getElementById('mySharedTaskCountLabel');
@@ -5160,6 +5349,7 @@
 
       // Update top calendar toggle badge & checkbox
       const subs = Array.isArray(sharedFeedConfig.subscriptions) ? sharedFeedConfig.subscriptions : [];
+      syncOverviewSourceDropdown(subs);
       const toggleCb = document.getElementById('showCoworkerFeedsCheckbox');
       if (toggleCb) toggleCb.checked = sharedFeedConfig.showOverlay !== false;
       const feedCountBadge = document.getElementById('coworkerActiveFeedCountBadge');
@@ -5169,7 +5359,7 @@
       const listEl = document.getElementById('subscribedCoworkerFeedsList');
       if (listEl) {
         if (subs.length === 0) {
-          listEl.innerHTML = `<p class="text-[11px] text-stone-400 italic py-2 text-center">No coworker feeds subscribed yet. Paste a Feed ID above or click Auto-Discover.</p>`;
+          listEl.innerHTML = `<p class="text-[11px] text-stone-400 italic py-2 text-center">No shared coworker feeds subscribed yet. Paste a Feed ID above or click Pick Shared File.</p>`;
         } else {
           listEl.innerHTML = subs.map(sub => `
             <div class="flex items-center justify-between bg-stone-50 px-2.5 py-1.5 rounded border border-stone-200 gap-2 text-[11px]">
@@ -5719,7 +5909,7 @@
 
       gcalTokenClient = google.accounts.oauth2.initTokenClient({
         client_id: clientId,
-        scope: 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file https://www.googleapis.com/auth/drive.readonly',
+        scope: 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file',
         callback: async (tokenResponse) => {
           if (tokenResponse.error) {
             alert('Google authorization error: ' + tokenResponse.error);
