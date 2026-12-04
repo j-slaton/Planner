@@ -116,6 +116,15 @@
       opacity: 0.45;
       background-color: #fef3c7;
     }
+
+    @keyframes taskAddedPulse {
+      0% { background-color: #fde68a; border-color: #d97706; box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.35); transform: scale(1.01); }
+      70% { background-color: #fef3c7; border-color: #f59e0b; box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.15); transform: scale(1); }
+      100% { background-color: #fafaf9; border-color: #d6d3d1; box-shadow: none; }
+    }
+    .task-just-added-highlight {
+      animation: taskAddedPulse 2.4s ease-out forwards;
+    }
   </style>
 </head>
 
@@ -636,6 +645,20 @@
 
   </main>
 
+  <!-- ==================== TASK ADDED VISUAL CONFIRMATION TOAST ==================== -->
+  <div id="taskAddedVisualToast" role="status" aria-live="polite" class="fixed top-16 left-1/2 -translate-x-1/2 -translate-y-24 opacity-0 pointer-events-none transition-all duration-200 z-50 bg-emerald-900 text-stone-50 px-4 py-2.5 rounded-xl shadow-2xl border border-emerald-500 flex items-center gap-3 text-xs max-w-[92vw]">
+    <span class="w-6 h-6 rounded-full bg-emerald-600 text-white flex items-center justify-center shrink-0">
+      <i class="fa-solid fa-check"></i>
+    </span>
+    <div class="min-w-0">
+      <div id="taskAddedToastHeading" class="font-bold text-emerald-200 text-[10px] uppercase tracking-wider">Task Added to Planner</div>
+      <div id="taskAddedToastBody" class="font-semibold text-white truncate">Task title</div>
+    </div>
+    <button type="button" id="taskAddedToastActionBtn" class="px-2.5 py-1 bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold rounded-lg transition-colors shrink-0">
+      View
+    </button>
+  </div>
+
   <!-- ==================== GLOBAL UNDO TOAST (SAFETY NET) ==================== -->
   <div id="plannerUndoToast" role="status" aria-live="polite" class="fixed bottom-5 left-1/2 -translate-x-1/2 translate-y-24 opacity-0 pointer-events-none transition-all duration-200 z-50 bg-stone-900 text-stone-100 px-4 py-2.5 rounded-xl shadow-2xl border border-stone-700 flex items-center gap-3 text-xs">
     <i class="fa-solid fa-rotate-left text-amber-400"></i>
@@ -680,6 +703,21 @@
           <h4 class="font-serif font-bold text-sm text-stone-900">2. Restore from Backup File (.json)</h4>
           <p class="text-stone-600">Select a previously saved <code>academic_planner_backup_*.json</code> file to restore all data into this browser.</p>
           <input type="file" id="restoreBackupFileInput" accept=".json,application/json" onchange="handleRestoreBackupFile(event)" class="block w-full text-xs text-stone-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-stone-800 file:text-white hover:file:bg-stone-900 cursor-pointer">
+        </div>
+
+        <div class="bg-white p-3.5 rounded-xl border border-amber-300 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="font-serif font-bold text-sm text-stone-900 flex items-center gap-1.5">
+              <i class="fa-solid fa-file-csv text-amber-800"></i> 3. Import Tasks from CSV (Bulk Upload)
+            </h4>
+            <button type="button" onclick="downloadCSVTaskTemplate()" class="px-2.5 py-1 bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 rounded-lg font-semibold flex items-center gap-1">
+              <i class="fa-solid fa-download"></i> Download CSV Template
+            </button>
+          </div>
+          <p class="text-stone-600">
+            Columns: <code>Title, Date, Role, Person, Status, StartTime, EndTime, Frequency, RepeatEnd, Tags, Link, Notes, ShareLive, GCal, AnnualDefault</code>. Accepts <code>YYYY-MM-DD</code> or <code>MM/DD/YYYY</code> dates.
+          </p>
+          <input type="file" id="importTasksCSVInput" accept=".csv,text/csv" onchange="handleImportTasksCSV(event)" class="block w-full text-xs text-stone-700 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-amber-800 file:text-white hover:file:bg-amber-900 cursor-pointer">
         </div>
       </div>
 
@@ -1636,6 +1674,246 @@
       toast.classList.add('translate-y-24', 'opacity-0', 'pointer-events-none');
       toast.classList.remove('translate-y-0', 'opacity-100', 'pointer-events-auto');
       plannerUndoAction = null;
+    }
+
+    let recentlyAddedTaskId = null;
+    let taskAddedToastTimer = null;
+    let coworkerLivePollTimer = null;
+
+    function notifyTaskAddedVisualCue(task, sourceLabel = 'Task Added to Planner') {
+      if (!task) return;
+      recentlyAddedTaskId = task.id;
+
+      const toast = document.getElementById('taskAddedVisualToast');
+      const headingEl = document.getElementById('taskAddedToastHeading');
+      const bodyEl = document.getElementById('taskAddedToastBody');
+      const actionBtn = document.getElementById('taskAddedToastActionBtn');
+
+      if (toast && headingEl && bodyEl) {
+        headingEl.innerText = sourceLabel;
+        const dateNice = task.date ? ` (${formatShortDisplayDate(task.date)})` : '';
+        bodyEl.innerText = `${task.title}${dateNice}`;
+        toast.classList.remove('-translate-y-24', 'opacity-0', 'pointer-events-none');
+        toast.classList.add('translate-y-0', 'opacity-100', 'pointer-events-auto');
+
+        if (actionBtn) {
+          actionBtn.onclick = () => {
+            if (currentView !== 'planner') switchBinderView('planner');
+            if (task.date) changeSelectedDate(task.date, true);
+            highlightTaskRowInView(task.id);
+          };
+        }
+
+        clearTimeout(taskAddedToastTimer);
+        taskAddedToastTimer = setTimeout(() => {
+          toast.classList.add('-translate-y-24', 'opacity-0', 'pointer-events-none');
+          toast.classList.remove('translate-y-0', 'opacity-100', 'pointer-events-auto');
+        }, 4500);
+      }
+
+      setTimeout(() => highlightTaskRowInView(task.id), 60);
+    }
+
+    function highlightTaskRowInView(taskId) {
+      const rowEl = document.querySelector(`[data-task-id="${CSS.escape(String(taskId))}"]`);
+      if (!rowEl) return;
+      rowEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      rowEl.classList.remove('task-just-added-highlight');
+      void rowEl.offsetWidth;
+      rowEl.classList.add('task-just-added-highlight');
+    }
+
+    // --- AUTOMATIC LIVE COWORKER POLLING (EVERY 20s + ON TAB FOCUS) ---
+    function startCoworkerLiveAutoSyncLoop() {
+      if (coworkerLivePollTimer) clearInterval(coworkerLivePollTimer);
+      coworkerLivePollTimer = setInterval(async () => {
+        if (document.hidden || !hasValidGCalToken()) return;
+        if ((sharedFeedConfig.subscriptions || []).length > 0) {
+          await refreshAllSubscribedCoworkerFeeds(false);
+        }
+      }, 20000);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && hasValidGCalToken() && (sharedFeedConfig.subscriptions || []).length > 0) {
+        refreshAllSubscribedCoworkerFeeds(false);
+      }
+    });
+
+    // --- CSV TEMPLATE DOWNLOAD & BULK IMPORT ---
+    function downloadCSVTaskTemplate() {
+      const headers = [
+        'Title', 'Date', 'Role', 'Person', 'Status',
+        'StartTime', 'EndTime', 'Frequency', 'RepeatEnd',
+        'Tags', 'Link', 'Notes', 'ShareLive', 'GCal', 'AnnualDefault'
+      ];
+      const sampleRows = [
+        [
+          'CALPADS Fall 1 Certification Review', `${activeStartYear}-10-15`,
+          customRoles[1]?.name || 'CALPADS & Compliance', 'Counseling Team', 'Not Started',
+          '09:00', '10:00', 'once', '',
+          'calpads, fall1', 'https://www.calpads.org', 'Verify SSID anomalies prior to signoff',
+          'true', 'true', 'true'
+        ],
+        [
+          'Weekly Attendance Audit', `${activeStartYear}-09-07`,
+          customRoles[0]?.name || 'Data & Analytics', 'Attendance Clerks', 'Not Started',
+          '', '', 'weekly', `${activeStartYear + 1}-06-04`,
+          'attendance, weekly', '', 'Pull chronic absenteeism summary',
+          'true', 'false', 'true'
+        ]
+      ];
+
+      const escapeCSV = (val) => {
+        const s = String(val ?? '');
+        return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+      };
+
+      const csvContent = [headers.map(escapeCSV).join(','), ...sampleRows.map(r => r.map(escapeCSV).join(','))].join('\r\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `academic_planner_tasks_template_${activeStartYear}_${activeStartYear + 1}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function parseCSVLines(text) {
+      const rows = [];
+      let row = [], cell = '', inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i], next = text[i + 1];
+        if (inQuotes) {
+          if (ch === '"' && next === '"') { cell += '"'; i++; }
+          else if (ch === '"') { inQuotes = false; }
+          else { cell += ch; }
+        } else {
+          if (ch === '"') { inQuotes = true; }
+          else if (ch === ',') { row.push(cell.trim()); cell = ''; }
+          else if (ch === '\r' && next === '\n') { row.push(cell.trim()); rows.push(row); row = []; cell = ''; i++; }
+          else if (ch === '\n' || ch === '\r') { row.push(cell.trim()); rows.push(row); row = []; cell = ''; }
+          else { cell += ch; }
+        }
+      }
+      if (cell.length > 0 || row.length > 0) { row.push(cell.trim()); rows.push(row); }
+      return rows.filter(r => r.some(c => c !== ''));
+    }
+
+    function normalizeCSVDate(raw) {
+      const s = (raw || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+      const us = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+      if (us) return `${us[3]}-${us[1].padStart(2, '0')}-${us[2].padStart(2, '0')}`;
+      return '';
+    }
+
+    function parseCSVBool(raw, fallback = false) {
+      const s = (raw || '').trim().toLowerCase();
+      if (!s) return fallback;
+      return ['true', 'yes', 'y', '1'].includes(s);
+    }
+
+    function handleImportTasksCSV(event) {
+      const file = event.target.files?.[0];
+      if (!file || IS_READONLY_MODE) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const rows = parseCSVLines(e.target.result || '');
+          if (rows.length < 2) {
+            alert('CSV file is empty or missing data rows.');
+            return;
+          }
+
+          const headers = rows[0].map(h => h.toLowerCase().replace(/[^a-z0-9]/g, ''));
+          const col = (name) => headers.indexOf(name);
+          const idxTitle = col('title');
+          const idxDate = col('date');
+
+          if (idxTitle === -1 || idxDate === -1) {
+            alert('CSV must include at least "Title" and "Date" columns. Download the CSV template to see the exact column names.');
+            return;
+          }
+
+          const defaultRole = customRoles[0]?.name || 'Data & Analytics';
+          let importedCount = 0;
+          let firstImportedTask = null;
+
+          for (let i = 1; i < rows.length; i++) {
+            const r = rows[i];
+            const title = (r[idxTitle] || '').trim();
+            const date = normalizeCSVDate(r[idxDate]);
+            if (!title || !date) continue;
+
+            const rawRole = (r[col('role')] || '').trim();
+            const matchedRole = customRoles.find(cr => cr.name.toLowerCase() === rawRole.toLowerCase())?.name || rawRole || defaultRole;
+            if (rawRole && !customRoles.some(cr => cr.name.toLowerCase() === rawRole.toLowerCase())) {
+              customRoles.push({ id: 'role_' + Date.now() + '_' + i, name: rawRole, color: 'sage' });
+            }
+
+            const person = (r[col('person')] || '').trim();
+            if (person && !savedPeopleGroups.some(p => p.toLowerCase() === person.toLowerCase())) {
+              savedPeopleGroups.push(person);
+            }
+
+            const rawStatus = (r[col('status')] || '').trim();
+            const status = Object.keys(TASK_STATUS_META).find(s => s.toLowerCase() === rawStatus.toLowerCase()) || 'Not Started';
+            const rawFreq = (r[col('frequency')] || 'once').trim().toLowerCase();
+            const frequency = ['once', 'weekly', 'biweekly', 'monthly'].includes(rawFreq) ? rawFreq : 'once';
+
+            const newTask = {
+              id: `csv_${Date.now()}_${i}`,
+              title,
+              role: matchedRole,
+              person,
+              status,
+              completed: status === 'Completed',
+              completedDates: [],
+              date,
+              startTime: (r[col('starttime')] || '').trim(),
+              endTime: (r[col('endtime')] || '').trim(),
+              frequency,
+              repeatEnd: normalizeCSVDate(r[col('repeatend')]),
+              skipHolidays: true,
+              tags: (r[col('tags')] || '').split(/[,;]+/).map(t => t.trim().replace(/^#/, '')).filter(Boolean),
+              link: (r[col('link')] || '').trim(),
+              notes: (r[col('notes')] || '').trim(),
+              shareLive: parseCSVBool(r[col('sharelive')], false),
+              gcal: parseCSVBool(r[col('gcal')], true),
+              annualDefault: parseCSVBool(r[col('annualdefault')], true),
+              subtasks: []
+            };
+
+            plannerTasks.push(newTask);
+            if (!firstImportedTask) firstImportedTask = newTask;
+            importedCount++;
+          }
+
+          if (importedCount === 0) {
+            alert('No valid rows found. Make sure each row has a Title and a valid Date (YYYY-MM-DD or MM/DD/YYYY).');
+            return;
+          }
+
+          saveRoles();
+          savePeopleGroups();
+          saveTasks();
+          syncRoleAndPeopleDropdowns();
+          updateSharedFeedUIState();
+          closeBackupModal();
+
+          if (firstImportedTask) {
+            changeSelectedDate(firstImportedTask.date, true);
+            notifyTaskAddedVisualCue(firstImportedTask, `Imported ${importedCount} Task${importedCount === 1 ? '' : 's'} from CSV`);
+          }
+          if (currentView === 'overview') renderTaskOverview();
+          if (currentView === 'boss') renderBossSheet();
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsText(file);
     }
 
     function executePlannerUndo() {
@@ -2648,6 +2926,7 @@
         dayTasks.forEach(t => {
           const item = document.createElement('div');
           item.className = `p-2 rounded-lg border ${t.isSubtaskOccurrence ? 'border-amber-300 bg-amber-50/40' : 'border-stone-300 bg-stone-50'} hover:bg-white transition-all text-xs shadow-sm group`;
+          item.setAttribute('data-task-id', t.id);
           
           const tagsHtml = (!t.isSubtaskOccurrence && t.tags && t.tags.length > 0) 
             ? t.tags.map(tag => `<span class="text-[9px] text-stone-500 bg-stone-200/70 px-1.5 py-0.2 rounded">#${escapeHtml(tag)}</span>`).join(' ')
@@ -4359,6 +4638,9 @@
       updateSharedFeedUIState();
       closeTaskModal();
       changeSelectedDate(date, true);
+      if (savedTaskRef) {
+        notifyTaskAddedVisualCue(savedTaskRef, editId ? 'Task Updated' : 'Task Added to Planner');
+      }
       if (currentView === 'overview') renderTaskOverview();
       if (currentView === 'boss') renderBossSheet();
       if (gcalSyncConfig.autoSync && savedTaskRef && savedTaskRef.gcal) {
@@ -5567,6 +5849,7 @@
       updateSharedFeedUIState();
 
       await fetchSingleCoworkerFeed(fileId, true);
+      startCoworkerLiveAutoSyncLoop();
     }
 
     function unsubscribeCoworkerFeed(fileId) {
@@ -5926,6 +6209,7 @@
           if ((sharedFeedConfig.subscriptions || []).length > 0) {
             await refreshAllSubscribedCoworkerFeeds(false);
           }
+          startCoworkerLiveAutoSyncLoop();
         }
       });
 
@@ -6218,6 +6502,7 @@
       plannerTasks.push(newTask);
       saveTasks();
       renderPlannerSpread();
+      notifyTaskAddedVisualCue(newTask, 'Added from Google Calendar');
       if (currentView === 'overview') renderTaskOverview();
     }
 
