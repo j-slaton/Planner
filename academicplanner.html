@@ -1531,7 +1531,7 @@
     let editingGCalEventGuests = [];
     let pulledGCalEvents = [];
     let gcalSyncConfig = {
-      clientId: '78023775147-g2ca28u3ijhjt6cpp0rtmgdbo70eu7fp.apps.googleusercontent.com',
+      clientId: '8023775147-g2ca28u3ijhjt6cpp0rtmgdbo70eu7fp.apps.googleusercontent.com',
       calendarId: 'primary',
       calendarName: 'Primary',
       autoSync: false,
@@ -2773,9 +2773,12 @@
           if (entry.kind === 'task') {
             const t = entry.item;
             const pastelColor = getPastelRoleBg(t.role);
+            const isGCalTaskPill = !t.isSubtaskOccurrence && (t.importedFromGCal || t.sourceGCalEventId || String(t.id || '').startsWith('gcal_copy_') || (Array.isArray(t.tags) && (t.tags.includes('calendar-invite') || t.tags.includes('google-calendar'))));
             const prefixIcon = t.isSubtaskOccurrence
               ? '<i class="fa-solid fa-level-up-alt fa-rotate-90 text-[7px] mr-0.5 opacity-80"></i>'
-              : (t.frequency !== 'once' ? '<i class="fa-solid fa-repeat text-[7px] mr-0.5 opacity-75"></i>' : '');
+              : isGCalTaskPill
+                ? '<i class="fa-brands fa-google text-[7px] mr-0.5 text-sky-800"></i>'
+                : (t.frequency !== 'once' ? '<i class="fa-solid fa-repeat text-[7px] mr-0.5 opacity-75"></i>' : '');
             const taskTimeStr = t.startTime ? `${formatTime12h(t.startTime)} ` : '';
             const parentHint = t.isSubtaskOccurrence ? ` [Subtask of ${t.parentTaskTitle}]` : '';
             const personTitle = t.person ? ` (${t.person})` : '';
@@ -2885,7 +2888,11 @@
           const editGuestsBtn = !IS_READONLY_MODE
             ? `<button onclick="openGCalEventEditModal('${escapeHtml(ev.id)}')" class="text-[10px] font-semibold text-sky-900 bg-sky-100 hover:bg-sky-200 border border-sky-300 px-1.5 py-0.5 rounded shrink-0" title="Edit guests & color on this Google Calendar event"><i class="fa-solid fa-user-pen text-[8px]"></i> Guests</button>`
             : '';
-          const copyTaskBtn = `${guestCountBadge}${editGuestsBtn}<button onclick="copyGCalInviteToTask('${escapeHtml(ev.id)}')" class="text-[10px] font-semibold text-amber-900 bg-amber-100/90 hover:bg-amber-200 border border-amber-300 px-1.5 py-0.5 rounded shrink-0" title="Copy this calendar invite into Day's Tasks so you can check it off or adjust its time"><i class="fa-solid fa-plus text-[8px]"></i> Task</button>`;
+          const alreadyAddedTask = plannerTasks.find(t => t.sourceGCalEventId === ev.id && t.date === ev.date);
+          const addToDayBtn = alreadyAddedTask
+            ? `<button onclick="highlightTaskRowInView('${escapeHtml(alreadyAddedTask.id)}')" class="text-[10px] font-bold text-emerald-900 bg-emerald-100 hover:bg-emerald-200 border border-emerald-400 px-1.5 py-0.5 rounded shrink-0 inline-flex items-center gap-1" title="Already added to Day's Tasks below — click to highlight"><i class="fa-solid fa-check text-[8px]"></i> Added</button>`
+            : `<button onclick="copyGCalInviteToTask('${escapeHtml(ev.id)}')" class="text-[10px] font-semibold text-amber-900 bg-amber-100/90 hover:bg-amber-200 border border-amber-300 px-1.5 py-0.5 rounded shrink-0 inline-flex items-center gap-1" title="Add this calendar event/invite into Day's Tasks so you can track, edit, or check it off"><i class="fa-solid fa-plus text-[8px]"></i> Add Task</button>`;
+          const copyTaskBtn = `${guestCountBadge}${editGuestsBtn}${addToDayBtn}`;
 
           const openLink = ev.htmlLink
             ? `<a href="${escapeHtml(ev.htmlLink)}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:text-sky-950 shrink-0 p-0.5" title="Open Invite in Google Calendar"><i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i></a>`
@@ -2925,7 +2932,8 @@
       } else {
         dayTasks.forEach(t => {
           const item = document.createElement('div');
-          item.className = `p-2 rounded-lg border ${t.isSubtaskOccurrence ? 'border-amber-300 bg-amber-50/40' : 'border-stone-300 bg-stone-50'} hover:bg-white transition-all text-xs shadow-sm group`;
+          const isGCalCard = !t.isSubtaskOccurrence && (t.importedFromGCal || t.sourceGCalEventId || String(t.id || '').startsWith('gcal_copy_') || (Array.isArray(t.tags) && (t.tags.includes('calendar-invite') || t.tags.includes('google-calendar'))));
+          item.className = `p-2 rounded-lg border ${t.isSubtaskOccurrence ? 'border-amber-300 bg-amber-50/40' : isGCalCard ? 'border-sky-300 border-l-4 border-l-sky-600 bg-sky-50/35' : 'border-stone-300 bg-stone-50'} hover:bg-white transition-all text-xs shadow-sm group`;
           item.setAttribute('data-task-id', t.id);
           
           const tagsHtml = (!t.isSubtaskOccurrence && t.tags && t.tags.length > 0) 
@@ -2967,6 +2975,11 @@
             : (t.startTime
                 ? `<button onclick="toggleInlineTimeEditor('${t.id}')" title="Click to adjust task time" class="text-[9px] font-bold text-amber-950 bg-amber-200/80 hover:bg-amber-300 px-1.5 py-0.2 rounded border border-amber-400 inline-flex items-center gap-1"><i class="fa-regular fa-clock text-[8px]"></i> ${escapeHtml(timeLabelText)}</button>`
                 : `<button onclick="toggleInlineTimeEditor('${t.id}')" title="Click to set a specific time for this task" class="text-[9px] font-medium text-stone-500 hover:text-amber-900 bg-stone-100 hover:bg-amber-100 px-1.5 py-0.2 rounded border border-stone-300 inline-flex items-center gap-1"><i class="fa-regular fa-clock text-[8px]"></i> + Time</button>`);
+
+          const isFromGCal = !!(t.importedFromGCal || t.sourceGCalEventId || String(t.id || '').startsWith('gcal_copy_') || (Array.isArray(t.tags) && (t.tags.includes('calendar-invite') || t.tags.includes('google-calendar'))));
+          const fromGCalBadge = isFromGCal
+            ? `<span class="text-[9px] font-bold text-sky-950 bg-sky-100 px-1.5 py-0.2 rounded border border-sky-400 inline-flex items-center gap-1 shadow-2xs" title="${escapeHtml(t.gcalOrganizer ? 'Imported from Google Calendar Invite (' + t.gcalOrganizer + ')' : 'Added from Google Calendar & Invites')}"><i class="fa-brands fa-google text-[8px] text-sky-700"></i> ${t.isGCalInvite ? 'From GCal Invite' : 'From Google Calendar'}</span>`
+            : '';
 
           const gcalSyncBadge = t.gcal
             ? `<span class="text-[9px] font-semibold text-sky-800 bg-sky-100/80 px-1.5 py-0.2 rounded border border-sky-300 inline-flex items-center gap-1" title="Marked for Google Calendar Sync"><i class="fa-brands fa-google text-[8px]"></i> Synced</span>`
@@ -3027,6 +3040,7 @@
                   ${(!t.isSubtaskOccurrence && t.notes) ? `<p class="text-[11px] text-stone-600 mt-0.5 italic break-words">${linkifyText(t.notes)}</p>` : ''}
                   <div class="flex flex-wrap items-center gap-1 mt-1">
                     ${parentTaskPill}
+                    ${fromGCalBadge}
                     ${statusDropdownHtml}
                     ${timeBadgeBtn}
                     <span class="text-[9px] px-1.5 py-0.2 rounded ${getPastelRoleBg(t.role)}">${escapeHtml(t.role)}</span>
@@ -4061,6 +4075,8 @@
                 <button type="button" onclick="toggleOverviewSubtasksDrawer('${t.id}')" class="text-[10px] px-2 py-0.5 rounded-md border inline-flex items-center gap-1 transition-colors ${subtaskBadgeClass}">
                   ${subtaskBadgeText}
                 </button>
+
+                ${(t.importedFromGCal || t.sourceGCalEventId || String(t.id || '').startsWith('gcal_copy_') || (Array.isArray(t.tags) && (t.tags.includes('calendar-invite') || t.tags.includes('google-calendar')))) ? `<span class="text-[9px] font-bold px-1.5 py-0.5 rounded border bg-sky-100 text-sky-950 border-sky-400 inline-flex items-center gap-1" title="Imported from Google Calendar & Invites"><i class="fa-brands fa-google text-[8px] text-sky-700"></i> ${t.isGCalInvite ? 'From GCal Invite' : 'From Google Calendar'}</span>` : ''}
 
                 <!-- Share Live Read-Only Quick Toggle -->
                 <button type="button" onclick="toggleTaskShareLive('${t.id}')" title="Toggle whether this task is published to your live read-only shared coworkers feed" class="text-[9px] px-1.5 py-0.5 rounded border inline-flex items-center gap-1 ${t.shareLive ? 'bg-indigo-100 text-indigo-950 border-indigo-300 font-semibold' : 'bg-stone-100 text-stone-400 border-stone-200 hover:text-indigo-800'}">
@@ -6462,6 +6478,13 @@
       const ev = pulledGCalEvents.find(item => item.id === gcalEventId);
       if (!ev) return;
 
+      // If already added, highlight the existing task instead of duplicating silently
+      const existingTask = plannerTasks.find(t => t.sourceGCalEventId === gcalEventId && t.date === ev.date);
+      if (existingTask) {
+        notifyTaskAddedVisualCue(existingTask, 'Already in Day\'s Tasks (From Google Calendar)');
+        return;
+      }
+
       let startTime24 = '';
       let endTime24 = '';
       if (ev.rawStartDateTime) {
@@ -6481,11 +6504,15 @@
 
       const newTask = {
         id: 'gcal_copy_' + Date.now(),
+        sourceGCalEventId: ev.id,
+        importedFromGCal: true,
+        isGCalInvite: !!ev.isInvite,
+        gcalOrganizer: ev.organizer || '',
         title: ev.title,
         role: defaultRole,
         status: 'Not Started',
         person: '',
-        tags: ['calendar-invite'],
+        tags: ev.isInvite ? ['google-calendar', 'invite'] : ['google-calendar'],
         frequency: 'once',
         date: ev.date,
         startTime: startTime24,
@@ -6502,7 +6529,7 @@
       plannerTasks.push(newTask);
       saveTasks();
       renderPlannerSpread();
-      notifyTaskAddedVisualCue(newTask, 'Added from Google Calendar');
+      notifyTaskAddedVisualCue(newTask, ev.isInvite ? 'Added Google Calendar Invite to Day\'s Tasks' : 'Added Google Calendar Event to Day\'s Tasks');
       if (currentView === 'overview') renderTaskOverview();
     }
 
