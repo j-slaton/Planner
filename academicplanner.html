@@ -476,6 +476,22 @@
               <option value="ALL_YEARS">All Saved School Years</option>
             </select>
 
+            <select id="overviewMonthFilter" onchange="renderTaskOverview()" class="bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 font-medium text-stone-800 focus:outline-none" title="Filter tasks by month">
+              <option value="ALL">All Months</option>
+              <option value="07">July (JUL)</option>
+              <option value="08">August (AUG)</option>
+              <option value="09">September (SEP)</option>
+              <option value="10">October (OCT)</option>
+              <option value="11">November (NOV)</option>
+              <option value="12">December (DEC)</option>
+              <option value="01">January (JAN)</option>
+              <option value="02">February (FEB)</option>
+              <option value="03">March (MAR)</option>
+              <option value="04">April (APR)</option>
+              <option value="05">May (MAY)</option>
+              <option value="06">June (JUN)</option>
+            </select>
+
             <select id="overviewRoleFilter" onchange="renderTaskOverview()" class="bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 text-stone-800 focus:outline-none">
               <option value="ALL">All Roles</option>
             </select>
@@ -1138,18 +1154,18 @@
 
         <!-- 1. Publish Your Live Read-Only Feed (For Shared Coworkers Only) -->
         <div class="bg-white p-3 rounded-lg border border-indigo-200 space-y-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="font-bold text-stone-800"><i class="fa-solid fa-tower-broadcast text-indigo-700 mr-1"></i> 1. Share My Live Tasks (Read-Only Feed)</span>
-            <span id="mySharedTaskCountLabel" class="text-[10px] font-semibold bg-indigo-100 text-indigo-900 px-2 py-0.5 rounded">0 tasks marked Share Live</span>
+          <div class="flex items-center justify-between gap-2 min-w-0">
+            <span class="font-bold text-stone-800 truncate min-w-0"><i class="fa-solid fa-tower-broadcast text-indigo-700 mr-1"></i> 1. Share My Live Tasks (Read-Only Feed)</span>
+            <span id="mySharedTaskCountLabel" class="text-[10px] font-semibold bg-indigo-100 text-indigo-900 px-2 py-0.5 rounded whitespace-nowrap shrink-0">0 tasks marked Share Live</span>
           </div>
 
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <div>
-              <label class="block text-[10px] font-bold text-stone-600 mb-0.5">Your Display Name (Shown to Viewers)</label>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 items-end">
+            <div class="min-w-0">
+              <label class="block text-[10px] font-bold text-stone-600 mb-0.5 truncate" title="Your Display Name (Shown to Viewers)">Your Display Name (Shown to Viewers)</label>
               <input type="text" id="mySharedDisplayNameInput" onchange="saveSharedFeedSettings()" placeholder="e.g., Jordan Lee (Data Lead)" class="w-full p-1.5 bg-stone-50 border border-stone-300 rounded text-xs focus:outline-none focus:border-indigo-600">
             </div>
-            <div>
-              <label class="block text-[10px] font-bold text-stone-600 mb-0.5">Authorized Coworker Emails (Shared Coworkers Only - Read-Only)</label>
+            <div class="min-w-0">
+              <label class="block text-[10px] font-bold text-stone-600 mb-0.5 truncate" title="Authorized Coworker Emails (Shared Coworkers Only - Read-Only)">Authorized Coworker Emails (Shared Coworkers Only - Read-Only)</label>
               <input type="text" id="mySharedViewerEmailsInput" onchange="saveSharedFeedSettings()" placeholder="coworker1@school.org, coworker2@school.org" class="w-full p-1.5 bg-stone-50 border border-stone-300 rounded text-xs focus:outline-none focus:border-indigo-600">
             </div>
           </div>
@@ -1677,12 +1693,39 @@
     }
 
     let recentlyAddedTaskId = null;
+    let recentlyAddedTaskTimer = null;
     let taskAddedToastTimer = null;
     let coworkerLivePollTimer = null;
 
-    function notifyTaskAddedVisualCue(task, sourceLabel = 'Task Added to Planner') {
+    function clearRecentlyAddedTaskCue(skipRender = false) {
+      if (!recentlyAddedTaskId) return;
+      const prevId = recentlyAddedTaskId;
+      recentlyAddedTaskId = null;
+      clearTimeout(recentlyAddedTaskTimer);
+      const rowEl = document.querySelector(`[data-task-id="${CSS.escape(String(prevId))}"]`);
+      if (rowEl) {
+        rowEl.classList.remove('task-just-added-highlight', 'ring-2', 'ring-amber-500');
+      }
+      if (!skipRender) {
+        renderPlannerSpread();
+      }
+    }
+
+    function setRecentlyAddedTaskCue(taskId, durationMs = 4500) {
+      clearRecentlyAddedTaskCue(true);
+      recentlyAddedTaskId = taskId;
+      recentlyAddedTaskTimer = setTimeout(() => {
+        clearRecentlyAddedTaskCue(false);
+      }, durationMs);
+    }
+
+    function notifyTaskAddedVisualCue(task, sourceLabel = 'Task Added to Planner', isNewCreation = true) {
       if (!task) return;
-      recentlyAddedTaskId = task.id;
+      if (isNewCreation) {
+        setRecentlyAddedTaskCue(task.id, 4500);
+      } else {
+        clearRecentlyAddedTaskCue(true);
+      }
 
       const toast = document.getElementById('taskAddedVisualToast');
       const headingEl = document.getElementById('taskAddedToastHeading');
@@ -1699,6 +1742,7 @@
         if (actionBtn) {
           actionBtn.onclick = () => {
             if (currentView !== 'planner') switchBinderView('planner');
+            if (isNewCreation) setRecentlyAddedTaskCue(task.id, 4500);
             if (task.date) changeSelectedDate(task.date, true);
             highlightTaskRowInView(task.id);
           };
@@ -1711,7 +1755,9 @@
         }, 4500);
       }
 
-      setTimeout(() => highlightTaskRowInView(task.id), 60);
+      if (isNewCreation) {
+        setTimeout(() => highlightTaskRowInView(task.id), 60);
+      }
     }
 
     function highlightTaskRowInView(taskId) {
@@ -3815,6 +3861,7 @@
       const searchQ = (document.getElementById('overviewSearchInput').value || '').trim().toLowerCase();
       const sourceVal = document.getElementById('overviewSourceFilter')?.value || 'MY_TASKS';
       const scopeVal = document.getElementById('overviewScopeSelect').value;
+      const monthVal = document.getElementById('overviewMonthFilter')?.value || 'ALL';
       const roleVal = document.getElementById('overviewRoleFilter').value;
       const personVal = document.getElementById('overviewPersonFilter').value;
       const statusVal = document.getElementById('overviewStatusFilter')?.value || 'ALL';
@@ -3837,6 +3884,31 @@
           if (tEnd < yearStart || tStart > yearEnd) return false;
         }
         if (roleVal !== 'ALL' && t.role !== roleVal) return false;
+        if (monthVal !== 'ALL') {
+          const tStart = t.date || '';
+          const tEnd = (t.frequency && t.frequency !== 'once' && t.repeatEnd)
+            ? t.repeatEnd
+            : (t.endDate && t.endDate > tStart ? t.endDate : tStart);
+
+          let matchesMonth = false;
+          if (tStart && tEnd) {
+            let cursor = parseLocalDate(tStart);
+            const last = parseLocalDate(tEnd);
+            let guard = 0;
+            while (cursor <= last && guard < 400) {
+              guard++;
+              if (String(cursor.getMonth() + 1).padStart(2, '0') === monthVal) {
+                matchesMonth = true;
+                break;
+              }
+              cursor.setMonth(cursor.getMonth() + 1, 1);
+            }
+          }
+          if (!matchesMonth && Array.isArray(t.subtasks)) {
+            matchesMonth = t.subtasks.some(s => s.date && s.date.slice(5, 7) === monthVal);
+          }
+          if (!matchesMonth) return false;
+        }
         if (personVal !== 'ALL' && (t.person || '') !== personVal) return false;
         if (searchQ) {
           const subText = (t.subtasks || []).map(s => `${s.text} ${s.link || ''} ${s.date || ''}`).join(' ');
@@ -3924,6 +3996,7 @@
         const isExpanded = expandedSubtaskTaskIds.has(rowKey);
 
         const tr = document.createElement('tr');
+        tr.dataset.parentCompleted = getEffectiveTaskStatus(t) === 'Completed' ? '1' : '0';
         tr.className = isSharedRow
           ? 'bg-indigo-50/35 hover:bg-indigo-50/70 transition-colors align-top'
           : 'hover:bg-amber-50/40 transition-colors align-top';
@@ -3953,7 +4026,9 @@
         const isDatePopOpen = activeOverviewPopover?.type === 'dates' && activeOverviewPopover?.taskId === t.id;
         const dateLabelDisplay = (isRecurring && t.repeatEnd)
           ? `${formatShortDisplayDate(t.date)} → ${formatShortDisplayDate(t.repeatEnd)}`
-          : (t.date ? formatShortDisplayDate(t.date) : 'Add start & end dates');
+          : (t.endDate && t.endDate > t.date)
+            ? `${formatShortDisplayDate(t.date)} → ${formatShortDisplayDate(t.endDate)}`
+            : (t.date ? formatShortDisplayDate(t.date) : 'Add start & end dates');
 
         const datePopoverHtml = isDatePopOpen ? `
           <div onclick="event.stopPropagation()" class="overview-popover absolute left-0 top-full mt-1 z-30 bg-white border border-stone-300 rounded-xl shadow-xl p-3 min-w-[275px] space-y-2.5">
@@ -4095,6 +4170,7 @@
                 </button>
 
                 ${t.startTime ? `<span class="text-[9px] font-bold text-amber-950 bg-amber-200/80 px-1.5 py-0.5 rounded border border-amber-300"><i class="fa-regular fa-clock text-[8px]"></i> ${escapeHtml(formatTime12h(t.startTime))}${t.endTime ? '–' + escapeHtml(formatTime12h(t.endTime)) : ''}</span>` : ''}
+                ${(Array.isArray(t.tags) ? t.tags : []).map(tag => `<span class="text-[9px] font-semibold px-1.5 py-0.5 rounded bg-amber-100/90 text-amber-950 border border-amber-300">#${escapeHtml(tag)}</span>`).join('')}
                 <button onclick="toggleTaskGCalMark('${t.id}')" title="Toggle Google Calendar Sync Mark" class="text-[9px] px-1.5 py-0.5 rounded border ${t.gcal ? 'bg-sky-100 text-sky-900 border-sky-300 font-semibold' : 'bg-stone-100 text-stone-400 border-stone-200'}"><i class="fa-brands fa-google text-[8px]"></i> ${t.gcal ? 'GCal' : 'Off'}</button>
                 ${t.link ? `<a href="${escapeHtml(t.link)}" target="_blank" class="text-[9px] text-blue-700 hover:underline"><i class="fa-solid fa-link"></i> Link</a>` : ''}
               </div>
@@ -4140,6 +4216,8 @@
         // 3. Expanded Interactive Checklists & Subtasks Row
         if (isExpanded && isSharedRow) {
           const subTr = document.createElement('tr');
+          subTr.dataset.subtaskRow = '1';
+          subTr.dataset.parentTaskId = t.id;
           subTr.className = 'bg-indigo-50/40';
           const pctSub = subtasks.length === 0 ? 0 : Math.round((subDoneCount / subtasks.length) * 100);
           subTr.innerHTML = `
@@ -4171,6 +4249,8 @@
           tbody.appendChild(subTr);
         } else if (isExpanded) {
           const subTr = document.createElement('tr');
+          subTr.dataset.subtaskRow = '1';
+          subTr.dataset.parentTaskId = t.id;
           subTr.className = 'bg-amber-50/40';
           const pctSub = subtasks.length === 0 ? 0 : Math.round((subDoneCount / subtasks.length) * 100);
 
@@ -4526,6 +4606,7 @@
 
     function openTaskModal() {
       if (IS_READONLY_MODE) return;
+      clearRecentlyAddedTaskCue(true);
       syncRoleAndPeopleDropdowns();
       document.getElementById('taskModalTitle').innerText = 'Write New Planner Task';
       document.getElementById('editTaskId').value = '';
@@ -4554,6 +4635,7 @@
 
     function openEditTaskModal(id) {
       if (IS_READONLY_MODE) return;
+      clearRecentlyAddedTaskCue(false);
       const task = plannerTasks.find(t => t.id === id);
       if (!task) return;
 
@@ -4666,7 +4748,7 @@
       closeTaskModal();
       changeSelectedDate(date, true);
       if (savedTaskRef) {
-        notifyTaskAddedVisualCue(savedTaskRef, editId ? 'Task Updated' : 'Task Added to Planner');
+        notifyTaskAddedVisualCue(savedTaskRef, editId ? 'Task Updated' : 'Task Added to Planner', !editId);
       }
       if (currentView === 'overview') renderTaskOverview();
       if (currentView === 'boss') renderBossSheet();
@@ -6485,7 +6567,7 @@
     }
 
     function focusAddedGCalTaskInDayList(taskId) {
-      recentlyAddedTaskId = taskId;
+      setRecentlyAddedTaskCue(taskId, 4500);
       renderPlannerSpread();
       const container = document.getElementById('dailyChecklistContainer');
       if (container) container.scrollTo({ top: 0, behavior: 'smooth' });
@@ -6501,7 +6583,7 @@
       const existingTask = plannerTasks.find(t => t.sourceGCalEventId === gcalEventId && t.date === ev.date);
       if (existingTask) {
         focusAddedGCalTaskInDayList(existingTask.id);
-        notifyTaskAddedVisualCue(existingTask, 'Already in Day\'s Tasks (From Google Calendar)');
+        notifyTaskAddedVisualCue(existingTask, 'Already in Day\'s Tasks (From Google Calendar)', false);
         if (openEditor) openEditTaskModal(existingTask.id);
         return;
       }
@@ -6556,13 +6638,13 @@
         subtasks: []
       };
 
-      recentlyAddedTaskId = newTask.id;
+      setRecentlyAddedTaskCue(newTask.id, 4500);
       plannerTasks.push(newTask);
       saveTasks();
       renderPlannerSpread();
       const checklistEl = document.getElementById('dailyChecklistContainer');
       if (checklistEl) checklistEl.scrollTo({ top: 0, behavior: 'smooth' });
-      notifyTaskAddedVisualCue(newTask, ev.isInvite ? 'Added Google Calendar Invite to Day\'s Tasks' : 'Added Google Calendar Event to Day\'s Tasks');
+      notifyTaskAddedVisualCue(newTask, ev.isInvite ? 'Added Google Calendar Invite to Day\'s Tasks' : 'Added Google Calendar Event to Day\'s Tasks', true);
       if (currentView === 'overview') renderTaskOverview();
       if (openEditor) {
         openEditTaskModal(newTask.id);
@@ -7021,5 +7103,1138 @@
       <p id="orgGateErrorBox" class="hidden text-xs text-rose-800 bg-rose-50 border border-rose-300 rounded-lg p-2.5 font-medium"></p>
     </div>
   </div>
+
+<!-- ==================== PLANNER V3.6 ENHANCEMENTS ==================== -->
+<script>
+(function () {
+  const HIDE_COMPLETED_KEY = 'paper_planner_hide_completed_v1';
+  const MONTHLY_WINDOW_MODE_KEY = 'paper_planner_monthly_window_mode_v1';
+  const MONTHLY_HIDDEN_MONTHS_KEY = 'paper_planner_monthly_hidden_months_v1';
+  const MONTHLY_ANCHOR_IDX_KEY = 'paper_planner_monthly_anchor_idx_v1';
+
+  let hideCompletedGlobal = localStorage.getItem(HIDE_COMPLETED_KEY) === 'true';
+  let monthlyWindowMode = localStorage.getItem(MONTHLY_WINDOW_MODE_KEY) || 'window3';
+  let monthlyAnchorIdx = null;
+  let hiddenMonthKeys = new Set();
+  try {
+    const savedHidden = JSON.parse(localStorage.getItem(MONTHLY_HIDDEN_MONTHS_KEY) || '[]');
+    if (Array.isArray(savedHidden)) hiddenMonthKeys = new Set(savedHidden);
+  } catch (e) {}
+
+  function saveHiddenMonthKeys() {
+    localStorage.setItem(MONTHLY_HIDDEN_MONTHS_KEY, JSON.stringify(Array.from(hiddenMonthKeys)));
+  }
+
+  function getResolvedMonthlyAnchorIdx() {
+    if (typeof monthlyAnchorIdx === 'number' && monthlyAnchorIdx >= 0 && monthlyAnchorIdx < ACADEMIC_YEAR_MONTHS.length) {
+      return monthlyAnchorIdx;
+    }
+    const saved = parseInt(localStorage.getItem(MONTHLY_ANCHOR_IDX_KEY) || '', 10);
+    if (!Number.isNaN(saved) && saved >= 0 && saved < ACADEMIC_YEAR_MONTHS.length) {
+      monthlyAnchorIdx = saved;
+      return monthlyAnchorIdx;
+    }
+    monthlyAnchorIdx = typeof currentMonthIdx === 'number' ? currentMonthIdx : 0;
+    return monthlyAnchorIdx;
+  }
+
+  window.setMonthlyAnchorIdx = function (idx) {
+    const clamped = Math.max(0, Math.min(ACADEMIC_YEAR_MONTHS.length - 1, idx));
+    monthlyAnchorIdx = clamped;
+    localStorage.setItem(MONTHLY_ANCHOR_IDX_KEY, String(clamped));
+    renderMonthlyView();
+  };
+
+  window.setMonthlyWindowMode = function (mode) {
+    monthlyWindowMode = mode === 'all' ? 'all' : 'window3';
+    localStorage.setItem(MONTHLY_WINDOW_MODE_KEY, monthlyWindowMode);
+    renderMonthlyView();
+  };
+
+  let isMonthBulkPickerOpen = false;
+
+  window.toggleMonthVisibility = function (monthKey) {
+    if (hiddenMonthKeys.has(monthKey)) hiddenMonthKeys.delete(monthKey);
+    else hiddenMonthKeys.add(monthKey);
+    saveHiddenMonthKeys();
+    renderMonthlyView();
+  };
+
+  window.showAllHiddenMonths = function () {
+    hiddenMonthKeys.clear();
+    saveHiddenMonthKeys();
+    renderMonthlyView();
+  };
+
+  window.hideAllMonthsExcept = function (keepKeysArray) {
+    const keepSet = new Set(keepKeysArray || []);
+    hiddenMonthKeys.clear();
+    ACADEMIC_YEAR_MONTHS.forEach(m => {
+      if (!keepSet.has(m.key)) hiddenMonthKeys.add(m.key);
+    });
+    saveHiddenMonthKeys();
+    renderMonthlyView();
+  };
+
+  window.hidePastMonths = function () {
+    const refIdx = getResolvedMonthlyAnchorIdx();
+    ACADEMIC_YEAR_MONTHS.forEach((m, idx) => {
+      if (idx < refIdx) hiddenMonthKeys.add(m.key);
+    });
+    saveHiddenMonthKeys();
+    renderMonthlyView();
+  };
+
+  window.hideEmptyMonths = function () {
+    ACADEMIC_YEAR_MONTHS.forEach(m => {
+      const mStart = `${m.key}-01`;
+      const mEnd = `${m.key}-${String(m.days).padStart(2, '0')}`;
+      const occs = getOccurrencesForRange(mStart, mEnd).filter(t => !t.isSubtaskOccurrence);
+      const visible = hideCompletedGlobal
+        ? occs.filter(t => !(getEffectiveTaskStatus(t) === 'Completed' || !!t.completed))
+        : occs;
+      if (visible.length === 0) hiddenMonthKeys.add(m.key);
+    });
+    saveHiddenMonthKeys();
+    renderMonthlyView();
+  };
+
+  window.toggleMonthBulkPicker = function () {
+    isMonthBulkPickerOpen = !isMonthBulkPickerOpen;
+    renderMonthlyView();
+  };
+
+  // 1. GLOBAL HIDE COMPLETED TOGGLE BUTTON IN HEADER
+  function injectGlobalHideCompletedButton() {
+    const bossBtn = document.getElementById('btn-view-boss');
+    if (!bossBtn || document.getElementById('btnHideCompletedGlobal')) return;
+
+    const btn = document.createElement('button');
+    btn.id = 'btnHideCompletedGlobal';
+    btn.type = 'button';
+    btn.onclick = window.toggleHideCompletedGlobal;
+    btn.title = 'Hide or show completed parent tasks across all views';
+    btn.className = 'px-3 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-stone-200 border border-stone-600 rounded-lg transition-all flex items-center gap-1.5';
+    btn.innerHTML = `<i id="iconHideCompletedGlobal" class="fa-regular fa-eye text-xs text-amber-300"></i><span id="labelHideCompletedGlobal">Hide Completed</span>`;
+    bossBtn.insertAdjacentElement('afterend', btn);
+    updateHideCompletedButtonUI();
+  }
+
+  function updateHideCompletedButtonUI() {
+    const btn = document.getElementById('btnHideCompletedGlobal');
+    const icon = document.getElementById('iconHideCompletedGlobal');
+    const label = document.getElementById('labelHideCompletedGlobal');
+    if (!btn || !icon || !label) return;
+    if (hideCompletedGlobal) {
+      btn.className = 'px-3 py-1.5 text-xs font-medium bg-amber-700 hover:bg-amber-600 text-white border border-amber-500 rounded-lg transition-all flex items-center gap-1.5 shadow';
+      icon.className = 'fa-regular fa-eye-slash text-xs text-amber-200';
+      label.textContent = 'Completed Hidden';
+    } else {
+      btn.className = 'px-3 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-stone-200 border border-stone-600 rounded-lg transition-all flex items-center gap-1.5';
+      icon.className = 'fa-regular fa-eye text-xs text-amber-300';
+      label.textContent = 'Hide Completed';
+    }
+  }
+
+  window.toggleHideCompletedGlobal = function () {
+    hideCompletedGlobal = !hideCompletedGlobal;
+    localStorage.setItem(HIDE_COMPLETED_KEY, String(hideCompletedGlobal));
+    updateHideCompletedButtonUI();
+    renderPlannerSpread();
+    if (currentView === 'monthly') renderMonthlyView();
+    if (currentView === 'overview') renderTaskOverview();
+    if (currentView === 'boss') renderBossSheet();
+  };
+
+  // 2. DEDICATED MONTHLY VIEW TAB (JUL–JUN) WITH 3-MONTH WINDOW, HIDEABLE MONTHS & SHARED/ASSIGNMENT FILTERS
+  function injectMonthlyViewTabAndContainer() {
+    const plannerBtn = document.getElementById('btn-view-planner');
+    if (plannerBtn && !document.getElementById('btn-view-monthly')) {
+      const mBtn = document.createElement('button');
+      mBtn.id = 'btn-view-monthly';
+      mBtn.type = 'button';
+      mBtn.onclick = () => switchBinderView('monthly');
+      mBtn.className = 'px-3 py-1.5 text-xs font-medium text-stone-300 hover:text-white hover:bg-stone-700 rounded-lg transition-all';
+      mBtn.innerHTML = '<i class="fa-solid fa-calendar-week mr-1"></i> Monthly View';
+      plannerBtn.insertAdjacentElement('afterend', mBtn);
+    }
+
+    const overviewSpread = document.getElementById('overviewBinderSpread');
+    if (overviewSpread && !document.getElementById('monthlyBinderSpread')) {
+      const mSpread = document.createElement('div');
+      mSpread.id = 'monthlyBinderSpread';
+      mSpread.className = 'hidden bg-stone-100 rounded-2xl p-5 sm:p-6 paper-texture shadow-2xl border border-stone-300 space-y-4 min-h-[740px]';
+      mSpread.innerHTML = `
+        <div class="flex flex-col lg:flex-row justify-between items-start lg:items-center border-b-2 border-stone-800 pb-4 gap-3">
+          <div>
+            <h2 id="monthlyViewTitle" class="font-serif text-2xl font-bold text-stone-900">Academic Year Monthly View (JUL–JUN)</h2>
+            <p class="text-xs text-stone-600 mt-0.5">Focus on a 3-month rolling window or all 12 months, filter by shared coworkers or assignments, and hide individual months anytime.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <div class="inline-flex rounded-lg border border-stone-300 bg-white p-0.5 shadow-2xs">
+              <button type="button" id="btnMonthlyModeWindow3" onclick="setMonthlyWindowMode('window3')" class="px-2.5 py-1 rounded-md font-semibold transition-colors">
+                3-Month Window
+              </button>
+              <button type="button" id="btnMonthlyModeAll" onclick="setMonthlyWindowMode('all')" class="px-2.5 py-1 rounded-md font-semibold transition-colors">
+                All 12 Months
+              </button>
+            </div>
+            <select id="monthlySourceFilter" onchange="renderMonthlyView()" class="bg-indigo-50 border border-indigo-300 rounded-lg px-2.5 py-1.5 font-semibold text-indigo-950" title="Filter by your tasks or specific shared coworkers/teams">
+              <option value="MY_TASKS">My Tasks Only</option>
+              <option value="ALL_INCLUDING_SHARED">My Tasks + Shared Coworkers</option>
+              <option value="SHARED_ALL">All Shared Coworkers Only</option>
+              <option value="MY_SHARED_ONLY">My Shared Live Tasks</option>
+            </select>
+            <select id="monthlyRoleFilter" onchange="renderMonthlyView()" class="bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 font-medium text-stone-700">
+              <option value="ALL">All Roles</option>
+            </select>
+            <select id="monthlyPersonFilter" onchange="renderMonthlyView()" class="bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 font-medium text-stone-700">
+              <option value="ALL">All People / Groups</option>
+            </select>
+            <select id="monthlyGroupBySelect" onchange="renderMonthlyView()" class="bg-amber-50 border border-amber-300 rounded-lg px-2.5 py-1.5 font-semibold text-amber-950" title="Group tasks inside each month card">
+              <option value="NONE">Group: Chronological</option>
+              <option value="PERSON">Group by Person / Team</option>
+              <option value="OWNER">Group by Owner / Shared Feed</option>
+            </select>
+            <button onclick="openTaskModal()" class="edit-only-control px-3.5 py-1.5 bg-stone-800 hover:bg-stone-900 text-white rounded-lg font-medium shadow flex items-center gap-1.5">
+              <i class="fa-solid fa-plus"></i> New Task
+            </button>
+          </div>
+        </div>
+        <div id="monthlyWindowNavBar" class="flex flex-wrap items-center justify-between gap-2 bg-white/80 border border-stone-300 rounded-xl px-3 py-2"></div>
+        <div id="monthlyHiddenTray" class="hidden flex flex-wrap items-center gap-1.5 bg-amber-50/90 border border-amber-300 rounded-xl px-3 py-2 text-xs"></div>
+        <div id="monthlyCardsContainer" class="grid gap-4"></div>
+      `;
+      overviewSpread.parentNode.insertBefore(mSpread, overviewSpread);
+    }
+  }
+
+  window.openTaskModalForMonth = function (monthKey) {
+    openTaskModal();
+    const dateVal = `${monthKey}-01`;
+    const inputDateEl = document.getElementById('inputDate');
+    if (inputDateEl) {
+      inputDateEl.value = dateVal;
+      syncNumericDisplayFromNative(inputDateEl);
+    }
+  };
+
+  function renderMonthlyTaskRowHtml(t) {
+    const isShared = !!t.isCoworkerShared;
+    const roleBadge = typeof getPastelRoleBg === 'function' ? getPastelRoleBg(t.role) : 'bg-stone-200 text-stone-800';
+    const spanTxt = (t.endDate && t.endDate > t.date)
+      ? `${formatShortDisplayDate(t.date)} → ${formatShortDisplayDate(t.endDate)}`
+      : formatShortDisplayDate(t.occurrenceDate);
+    const parentDone = isShared ? !!t.completed : (getEffectiveTaskStatus(t) === 'Completed' || !!t.completed);
+
+    return `
+      <div class="flex items-start justify-between gap-2 p-2 rounded-lg ${isShared ? 'bg-indigo-50/60 border-indigo-200' : 'bg-stone-50 hover:bg-amber-50/70 border-stone-200/80'} border text-xs">
+        <label class="flex items-start gap-2 ${isShared ? 'cursor-default' : 'cursor-pointer'} flex-1 min-w-0">
+          ${isShared
+            ? `<i class="fa-solid fa-lock text-indigo-700 text-[10px] mt-1 shrink-0" title="Read-Only Shared Task"></i>`
+            : `<input type="checkbox" ${parentDone ? 'checked' : ''} onchange="toggleTaskOccurrence('${t.id}', '${t.occurrenceDate}'); renderMonthlyView();" class="mt-0.5 rounded text-amber-800">`
+          }
+          <div class="min-w-0 flex-1">
+            <div class="font-medium text-stone-800 truncate ${parentDone ? 'line-through opacity-55' : ''}" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</div>
+            <div class="flex flex-wrap items-center gap-1 mt-1">
+              ${isShared ? `<span class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-indigo-100 text-indigo-950 border border-indigo-300"><i class="fa-solid fa-user-shield text-[8px] mr-0.5"></i>${escapeHtml(t.coworkerOwner)}</span>` : ''}
+              ${!isShared && t.shareLive ? `<span class="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-indigo-100 text-indigo-900 border border-indigo-200">Shared Live</span>` : ''}
+              <span class="text-[10px] font-semibold px-1.5 py-0.2 rounded ${roleBadge}">${escapeHtml(t.role || 'General')}</span>
+              ${t.person ? `<span class="text-[10px] px-1.5 py-0.2 rounded bg-stone-200 text-stone-700">${escapeHtml(t.person)}</span>` : ''}
+              ${(Array.isArray(t.tags) ? t.tags : []).map(tag => `<span class="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-amber-100 text-amber-950 border border-amber-300">#${escapeHtml(tag)}</span>`).join('')}
+              <span class="text-[10px] text-stone-500 font-mono">${escapeHtml(spanTxt)}</span>
+            </div>
+          </div>
+        </label>
+        ${!isShared ? `
+          <button type="button" onclick="openEditTaskModal('${t.id}')" class="edit-only-control text-stone-400 hover:text-stone-800 p-1" title="Edit Task">
+            <i class="fa-solid fa-pen text-[10px]"></i>
+          </button>
+        ` : ''}
+      </div>
+    `;
+  }
+
+  window.renderMonthlyView = function () {
+    const container = document.getElementById('monthlyCardsContainer');
+    const navBar = document.getElementById('monthlyWindowNavBar');
+    const hiddenTray = document.getElementById('monthlyHiddenTray');
+    if (!container || !navBar) return;
+
+    const titleEl = document.getElementById('monthlyViewTitle');
+    if (titleEl) titleEl.textContent = `Academic Year Monthly View (${activeStartYear}–${activeStartYear + 1})`;
+
+    const btnW3 = document.getElementById('btnMonthlyModeWindow3');
+    const btnAll = document.getElementById('btnMonthlyModeAll');
+    if (btnW3 && btnAll) {
+      if (monthlyWindowMode === 'window3') {
+        btnW3.className = 'px-2.5 py-1 rounded-md font-semibold bg-amber-700 text-white shadow-2xs transition-colors';
+        btnAll.className = 'px-2.5 py-1 rounded-md font-semibold text-stone-600 hover:bg-stone-100 transition-colors';
+      } else {
+        btnAll.className = 'px-2.5 py-1 rounded-md font-semibold bg-amber-700 text-white shadow-2xs transition-colors';
+        btnW3.className = 'px-2.5 py-1 rounded-md font-semibold text-stone-600 hover:bg-stone-100 transition-colors';
+      }
+    }
+
+    const sourceSel = document.getElementById('monthlySourceFilter');
+    const roleSel = document.getElementById('monthlyRoleFilter');
+    const personSel = document.getElementById('monthlyPersonFilter');
+    const groupSel = document.getElementById('monthlyGroupBySelect');
+
+    const subs = (typeof sharedFeedConfig !== 'undefined' && Array.isArray(sharedFeedConfig?.subscriptions))
+      ? sharedFeedConfig.subscriptions
+      : [];
+
+    if (sourceSel) {
+      const prevSrc = sourceSel.value || 'MY_TASKS';
+      sourceSel.innerHTML = `
+        <option value="MY_TASKS">My Tasks Only</option>
+        <option value="ALL_INCLUDING_SHARED">My Tasks + Shared Coworkers</option>
+        <option value="SHARED_ALL">All Shared Coworkers Only</option>
+        <option value="MY_SHARED_ONLY">My Shared Live Tasks</option>
+        ${subs.map(s => `<option value="FEED:${escapeHtml(s.fileId)}">Shared: ${escapeHtml(s.label || s.ownerName || 'Coworker')}</option>`).join('')}
+      `;
+      if ([...sourceSel.options].some(o => o.value === prevSrc)) sourceSel.value = prevSrc;
+    }
+
+    const selectedSource = sourceSel ? sourceSel.value : 'MY_TASKS';
+    const selectedRole = roleSel ? roleSel.value : 'ALL';
+    const selectedPerson = personSel ? personSel.value : 'ALL';
+    const groupBy = groupSel ? groupSel.value : 'NONE';
+
+    if (roleSel && roleSel.options.length <= 1 && Array.isArray(customRoles)) {
+      customRoles.forEach(r => {
+        const opt = document.createElement('option');
+        opt.value = r.name;
+        opt.textContent = r.name;
+        roleSel.appendChild(opt);
+      });
+    }
+    if (personSel && typeof getAllKnownPeopleGroups === 'function') {
+      const prevPerson = personSel.value || 'ALL';
+      const peopleSet = new Set(getAllKnownPeopleGroups());
+      subs.forEach(s => (s.tasks || []).forEach(st => { if (st.person) peopleSet.add(st.person); }));
+      personSel.innerHTML = `<option value="ALL">All People / Groups</option>` +
+        Array.from(peopleSet).sort().map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+      if ([...personSel.options].some(o => o.value === prevPerson)) personSel.value = prevPerson;
+    }
+
+    const anchorIdx = getResolvedMonthlyAnchorIdx();
+    const prevIdx = Math.max(0, anchorIdx - 1);
+    const nextIdx = Math.min(ACADEMIC_YEAR_MONTHS.length - 1, anchorIdx + 1);
+    const activeWindowIndices = new Set([prevIdx, anchorIdx, nextIdx]);
+
+    const prevDisabled = anchorIdx <= 0;
+    const nextDisabled = anchorIdx >= ACADEMIC_YEAR_MONTHS.length - 1;
+    const anchorMonth = ACADEMIC_YEAR_MONTHS[anchorIdx];
+
+    const visibleMonthCount = ACADEMIC_YEAR_MONTHS.filter(m => !hiddenMonthKeys.has(m.key)).length;
+
+    const pillsHtml = ACADEMIC_YEAR_MONTHS.map((m, idx) => {
+      const isHidden = hiddenMonthKeys.has(m.key);
+      const isAnchor = idx === anchorIdx;
+      const inWindow = monthlyWindowMode === 'window3' && activeWindowIndices.has(idx);
+      let pillClass = 'px-2 py-1 text-[11px] font-bold rounded-md border transition-colors inline-flex items-center gap-1 ';
+      if (isHidden) {
+        pillClass += 'bg-stone-100 text-stone-400 border-stone-200 line-through opacity-75 hover:opacity-100';
+      } else if (isAnchor && monthlyWindowMode === 'window3') {
+        pillClass += 'bg-amber-700 text-white border-amber-800 shadow-2xs';
+      } else if (inWindow) {
+        pillClass += 'bg-amber-100 text-amber-950 border-amber-300';
+      } else {
+        pillClass += 'bg-white hover:bg-amber-50 text-stone-700 border-stone-300';
+      }
+      const eyeIcon = isHidden
+        ? '<i class="fa-regular fa-eye-slash text-[9px]"></i>'
+        : '<i class="fa-regular fa-eye text-[9px] opacity-75"></i>';
+      return `<button type="button" onclick="if(event.shiftKey){setMonthlyAnchorIdx(${idx});}else{toggleMonthVisibility('${m.key}');}" class="${pillClass}" title="${isHidden ? 'Click to show ' + m.name : 'Click to hide ' + m.name + ' (Shift+Click to focus)'}">${eyeIcon}<span>${m.short}</span></button>`;
+    }).join('');
+
+    const bulkPickerHtml = isMonthBulkPickerOpen ? `
+      <div class="w-full pt-2 mt-2 border-t border-stone-200 flex flex-col gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <span class="font-bold text-stone-700">Toggle Visible Months (${visibleMonthCount}/12 shown):</span>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" onclick="showAllHiddenMonths()" class="px-2 py-0.5 rounded bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border border-emerald-300 font-semibold">Show All (12)</button>
+            <button type="button" onclick="hidePastMonths()" class="px-2 py-0.5 rounded bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-300 font-semibold">Hide Past Months</button>
+            <button type="button" onclick="hideEmptyMonths()" class="px-2 py-0.5 rounded bg-stone-100 hover:bg-stone-200 text-stone-800 border border-stone-300 font-semibold">Hide Empty Months</button>
+            <button type="button" onclick="hideAllMonthsExcept(['${anchorMonth ? anchorMonth.key : ''}'])" class="px-2 py-0.5 rounded bg-amber-50 hover:bg-amber-100 text-amber-950 border border-amber-300 font-semibold">Only ${anchorMonth ? anchorMonth.short : 'Selected'}</button>
+            <button type="button" onclick="hideAllMonthsExcept([])" class="px-2 py-0.5 rounded bg-rose-50 hover:bg-rose-100 text-rose-900 border border-rose-300 font-semibold">Hide All</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 sm:grid-cols-6 lg:grid-cols-12 gap-1.5">
+          ${ACADEMIC_YEAR_MONTHS.map(m => {
+            const checked = !hiddenMonthKeys.has(m.key);
+            return `
+              <label class="flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-semibold cursor-pointer select-none ${checked ? 'bg-amber-50 border-amber-300 text-stone-900' : 'bg-stone-100 border-stone-200 text-stone-400'}">
+                <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleMonthVisibility('${m.key}')" class="rounded text-amber-800">
+                <span>${m.short}</span>
+              </label>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    ` : '';
+
+    navBar.innerHTML = `
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button type="button" onclick="setMonthlyAnchorIdx(${anchorIdx - 1})" ${prevDisabled ? 'disabled' : ''}
+          class="px-2.5 py-1 text-xs font-semibold rounded-lg border border-stone-300 bg-stone-50 hover:bg-stone-200 disabled:opacity-40 disabled:pointer-events-none text-stone-700">
+          <i class="fa-solid fa-chevron-left mr-1 text-[10px]"></i>Prev
+        </button>
+        <span class="text-xs font-serif font-bold text-stone-800 px-1.5">
+          ${monthlyWindowMode === 'window3'
+            ? `Focus: <span class="text-amber-800">${anchorMonth ? anchorMonth.name : ''}</span> (Prior, Current &amp; Next)`
+            : `Showing ${visibleMonthCount} of 12 Months`}
+        </span>
+        <button type="button" onclick="setMonthlyAnchorIdx(${anchorIdx + 1})" ${nextDisabled ? 'disabled' : ''}
+          class="px-2.5 py-1 text-xs font-semibold rounded-lg border border-stone-300 bg-stone-50 hover:bg-stone-200 disabled:opacity-40 disabled:pointer-events-none text-stone-700">
+          Next<i class="fa-solid fa-chevron-right ml-1 text-[10px]"></i>
+        </button>
+        <button type="button" onclick="toggleMonthBulkPicker()" class="ml-1 px-2.5 py-1 text-[11px] font-semibold rounded-lg border ${isMonthBulkPickerOpen ? 'bg-stone-800 text-white border-stone-900' : 'bg-amber-50 hover:bg-amber-100 text-amber-950 border-amber-300'} flex items-center gap-1">
+          <i class="fa-solid fa-sliders text-[10px]"></i>
+          <span>Manage Months (${visibleMonthCount}/12)</span>
+        </button>
+        ${hiddenMonthKeys.size > 0
+          ? `<button type="button" onclick="showAllHiddenMonths()" class="px-2 py-1 text-[11px] font-semibold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-lg">Show All</button>`
+          : ''}
+      </div>
+      <div class="flex flex-wrap items-center gap-1" title="Click any month pill to toggle visibility">${pillsHtml}</div>
+      ${bulkPickerHtml}
+    `;
+
+    const hiddenMonthsList = ACADEMIC_YEAR_MONTHS.filter(m => hiddenMonthKeys.has(m.key));
+    if (hiddenTray) {
+      if (hiddenMonthsList.length > 0) {
+        hiddenTray.classList.remove('hidden');
+        hiddenTray.innerHTML = `
+          <span class="font-bold text-amber-950 mr-1"><i class="fa-regular fa-eye-slash mr-1"></i>Hidden Months (${hiddenMonthsList.length}):</span>
+          ${hiddenMonthsList.map(m => `
+            <button type="button" onclick="toggleMonthVisibility('${m.key}')"
+              class="px-2 py-0.5 rounded bg-white hover:bg-amber-100 text-stone-800 border border-amber-300 font-semibold flex items-center gap-1">
+              <span>${m.short}</span>
+              <i class="fa-solid fa-plus text-[9px] text-emerald-700"></i>
+            </button>
+          `).join('')}
+          <button type="button" onclick="showAllHiddenMonths()" class="ml-auto text-[11px] font-bold text-amber-900 hover:underline">
+            Show All Months
+          </button>
+        `;
+      } else {
+        hiddenTray.classList.add('hidden');
+        hiddenTray.innerHTML = '';
+      }
+    }
+
+    let monthsToRender = [];
+    if (monthlyWindowMode === 'window3') {
+      const candidateIndices = [];
+      if (!hiddenMonthKeys.has(ACADEMIC_YEAR_MONTHS[anchorIdx]?.key)) {
+        candidateIndices.push(anchorIdx);
+      }
+      for (let offset = 1; offset < ACADEMIC_YEAR_MONTHS.length && candidateIndices.length < 3; offset++) {
+        const before = anchorIdx - offset;
+        const after = anchorIdx + offset;
+        if (before >= 0 && !hiddenMonthKeys.has(ACADEMIC_YEAR_MONTHS[before].key)) {
+          candidateIndices.unshift(before);
+        }
+        if (candidateIndices.length < 3 && after < ACADEMIC_YEAR_MONTHS.length && !hiddenMonthKeys.has(ACADEMIC_YEAR_MONTHS[after].key)) {
+          candidateIndices.push(after);
+        }
+      }
+      monthsToRender = candidateIndices.map(idx => ({ m: ACADEMIC_YEAR_MONTHS[idx], idx }));
+    } else {
+      monthsToRender = ACADEMIC_YEAR_MONTHS
+        .map((m, idx) => ({ m, idx }))
+        .filter(({ m }) => !hiddenMonthKeys.has(m.key));
+    }
+
+    if (monthsToRender.length === 0) {
+      container.innerHTML = `
+        <div class="col-span-full bg-white rounded-xl border border-stone-300 p-8 text-center space-y-2">
+          <p class="text-sm font-semibold text-stone-700">All months in this view are currently hidden.</p>
+          <button type="button" onclick="showAllHiddenMonths()" class="px-3 py-1.5 text-xs font-semibold bg-amber-700 hover:bg-amber-800 text-white rounded-lg">
+            Restore Hidden Months
+          </button>
+        </div>
+      `;
+      return;
+    }
+
+    const visibleCount = monthsToRender.length;
+    if (visibleCount === 1) {
+      container.className = 'grid grid-cols-1 gap-4';
+    } else if (visibleCount === 2) {
+      container.className = 'grid grid-cols-1 md:grid-cols-2 gap-4';
+    } else {
+      container.className = 'grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4';
+    }
+
+    container.innerHTML = monthsToRender.map(({ m, idx }) => {
+      const mStart = `${m.key}-01`;
+      const mEnd = `${m.key}-${String(m.days).padStart(2, '0')}`;
+
+      const ownOccs = getOccurrencesForRange(mStart, mEnd).filter(t => !t.isSubtaskOccurrence);
+      let sharedOccs = [];
+      subs.forEach(sub => {
+        if (selectedSource.startsWith('FEED:') && selectedSource !== `FEED:${sub.fileId}`) return;
+        const ownerLabel = sub.label || sub.ownerName || 'Coworker';
+        const items = expandTaskListToOccurrences(sub.tasks || [], mStart, mEnd, {
+          isCoworkerShared: true,
+          coworkerOwner: ownerLabel,
+          coworkerFeedId: sub.fileId
+        }).filter(t => !t.isSubtaskOccurrence);
+        sharedOccs = sharedOccs.concat(items);
+      });
+
+      let occs = [];
+      if (selectedSource === 'MY_TASKS') occs = ownOccs;
+      else if (selectedSource === 'MY_SHARED_ONLY') occs = ownOccs.filter(t => !!t.shareLive);
+      else if (selectedSource === 'SHARED_ALL' || selectedSource.startsWith('FEED:')) occs = sharedOccs;
+      else occs = [...ownOccs, ...sharedOccs];
+
+      if (selectedRole !== 'ALL') occs = occs.filter(t => t.role === selectedRole);
+      if (selectedPerson !== 'ALL') occs = occs.filter(t => (t.person || '') === selectedPerson);
+
+      const isParentDone = (t) => t.isCoworkerShared
+        ? !!t.completed
+        : (getEffectiveTaskStatus(t) === 'Completed' || !!t.completed);
+
+      const totalCount = occs.length;
+      const doneCount = occs.filter(isParentDone).length;
+      const pct = totalCount > 0 ? Math.round((doneCount / totalCount) * 100) : 0;
+
+      const visibleOccs = hideCompletedGlobal ? occs.filter(t => !isParentDone(t)) : occs;
+      visibleOccs.sort((a, b) => a.occurrenceDate.localeCompare(b.occurrenceDate));
+
+      let windowRoleBadge = '';
+      if (monthlyWindowMode === 'window3') {
+        if (idx === anchorIdx) {
+          windowRoleBadge = `<span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-700 text-white">Selected Month</span>`;
+        } else if (idx < anchorIdx) {
+          windowRoleBadge = `<span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-stone-200 text-stone-700">Prior Month</span>`;
+        } else {
+          windowRoleBadge = `<span class="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-sky-100 text-sky-900 border border-sky-200">Next Month</span>`;
+        }
+      }
+
+      let rowsHtml = '';
+      if (visibleOccs.length === 0) {
+        rowsHtml = `<p class="text-[11px] text-stone-400 italic py-4 text-center">${totalCount > 0 && hideCompletedGlobal ? 'All parent tasks completed (hidden).' : 'No tasks scheduled.'}</p>`;
+      } else if (groupBy === 'PERSON' || groupBy === 'OWNER') {
+        const groups = new Map();
+        visibleOccs.forEach(t => {
+          const key = groupBy === 'PERSON'
+            ? (t.person || 'Unassigned')
+            : (t.isCoworkerShared ? `Shared: ${t.coworkerOwner}` : 'My Tasks');
+          if (!groups.has(key)) groups.set(key, []);
+          groups.get(key).push(t);
+        });
+        rowsHtml = Array.from(groups.entries()).map(([grpLabel, items]) => `
+          <div class="space-y-1">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-stone-600 bg-stone-100 px-2 py-0.5 rounded flex items-center justify-between">
+              <span>${escapeHtml(grpLabel)}</span>
+              <span>${items.length}</span>
+            </div>
+            ${items.map(renderMonthlyTaskRowHtml).join('')}
+          </div>
+        `).join('');
+      } else {
+        rowsHtml = visibleOccs.map(renderMonthlyTaskRowHtml).join('');
+      }
+
+      const focusRing = (monthlyWindowMode === 'window3' && idx === anchorIdx)
+        ? 'ring-2 ring-amber-700/70 border-amber-400'
+        : 'border-stone-300';
+
+      return `
+        <div id="month-card-${m.key}" class="bg-white rounded-xl border ${focusRing} shadow-sm p-4 flex flex-col justify-between space-y-3">
+          <div>
+            <div class="flex items-start justify-between gap-2 border-b border-stone-200 pb-2">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="font-serif text-lg font-bold text-stone-900">${m.name}</h3>
+                  ${windowRoleBadge}
+                </div>
+                <span class="text-[11px] handwriting text-amber-900 font-semibold">${escapeHtml(getEffectiveMonthPhase(m))}</span>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="openTaskModalForMonth('${m.key}')" class="edit-only-control px-2 py-1 text-[11px] font-semibold bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 rounded-lg">
+                  + Add
+                </button>
+                <button type="button" onclick="toggleMonthVisibility('${m.key}')" class="px-2 py-1 text-[11px] font-medium bg-stone-100 hover:bg-stone-200 text-stone-600 border border-stone-300 rounded-lg" title="Hide ${m.name} from Monthly View">
+                  <i class="fa-regular fa-eye-slash"></i>
+                </button>
+              </div>
+            </div>
+            <div class="mt-2">
+              <div class="flex justify-between text-[11px] font-semibold text-stone-600 mb-1">
+                <span>${doneCount}/${totalCount} Done</span>
+                <span>${pct}%</span>
+              </div>
+              <div class="w-full h-1.5 bg-stone-200 rounded-full overflow-hidden">
+                <div class="h-full bg-emerald-600 transition-all" style="width:${pct}%"></div>
+              </div>
+            </div>
+          </div>
+          <div class="space-y-2 max-h-80 overflow-y-auto pr-0.5">${rowsHtml}</div>
+        </div>
+      `;
+    }).join('');
+  };
+
+  // Wrap switchBinderView to handle 'monthly'
+  const origSwitchBinderView = window.switchBinderView;
+  window.switchBinderView = function (view) {
+    const monthlySpread = document.getElementById('monthlyBinderSpread');
+    const btnMonthly = document.getElementById('btn-view-monthly');
+    if (view === 'monthly') {
+      currentView = 'monthly';
+      if (typeof currentMonthIdx === 'number') {
+        monthlyAnchorIdx = currentMonthIdx;
+        localStorage.setItem(MONTHLY_ANCHOR_IDX_KEY, String(monthlyAnchorIdx));
+      }
+      document.getElementById('binderSpread')?.classList.add('hidden');
+      document.getElementById('overviewBinderSpread')?.classList.add('hidden');
+      document.getElementById('bossBinderSpread')?.classList.add('hidden');
+      monthlySpread?.classList.remove('hidden');
+
+      ['btn-view-planner', 'btn-view-overview', 'btn-view-boss'].forEach(id => {
+        const b = document.getElementById(id);
+        if (b) b.className = 'px-3 py-1.5 text-xs font-medium text-stone-300 hover:text-white hover:bg-stone-700 rounded-lg transition-all';
+      });
+      if (btnMonthly) btnMonthly.className = 'px-3 py-1.5 text-xs font-medium rounded-lg transition-all bg-amber-600 text-white shadow';
+      renderMonthlyView();
+      return;
+    }
+    monthlySpread?.classList.add('hidden');
+    if (btnMonthly) btnMonthly.className = 'px-3 py-1.5 text-xs font-medium text-stone-300 hover:text-white hover:bg-stone-700 rounded-lg transition-all';
+    if (typeof origSwitchBinderView === 'function') origSwitchBinderView(view);
+  };
+
+  // 3. EXPLICIT END DATE & REPEAT MONTHLY FOR SCHOOL YEAR (JUL–JUN) IN MODAL
+  function clearMonthlyValidationWarning() {
+    const warnEl = document.getElementById('monthlyValidationWarning');
+    if (warnEl) {
+      warnEl.classList.add('hidden');
+      warnEl.innerHTML = '';
+    }
+    const repeatBox = document.getElementById('repeatOptionsBox');
+    if (repeatBox) {
+      repeatBox.classList.remove('ring-2', 'ring-rose-500', 'bg-rose-50/70');
+      repeatBox.classList.add('bg-amber-50/70');
+    }
+  }
+
+  function showMonthlyValidationWarning(messageHtml) {
+    const warnEl = document.getElementById('monthlyValidationWarning');
+    const repeatBox = document.getElementById('repeatOptionsBox');
+    if (repeatBox) {
+      repeatBox.classList.remove('hidden', 'bg-amber-50/70');
+      repeatBox.classList.add('bg-rose-50/70', 'ring-2', 'ring-rose-500');
+    }
+    if (warnEl) {
+      warnEl.innerHTML = `
+        <div class="flex items-start gap-2">
+          <i class="fa-solid fa-triangle-exclamation text-rose-700 mt-0.5 shrink-0"></i>
+          <div>${messageHtml}</div>
+        </div>
+      `;
+      warnEl.classList.remove('hidden');
+      warnEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+  }
+
+  function selectFutureSchoolYearMonths() {
+    const baseDate = document.getElementById('inputDate')?.value || selectedDateStr || formatDateISO(new Date());
+    const baseMonthKey = baseDate.slice(0, 7);
+    const checkboxes = document.querySelectorAll('#monthlySchoolYearCheckboxes input[type="checkbox"]');
+    checkboxes.forEach(cb => {
+      cb.checked = cb.value >= baseMonthKey;
+    });
+    clearMonthlyValidationWarning();
+  }
+
+  function enhanceTaskModalFields() {
+    const inputDateEl = document.getElementById('inputDate');
+    if (inputDateEl && !document.getElementById('inputEndDate')) {
+      const startWrap = inputDateEl.closest('div');
+      if (startWrap && startWrap.parentNode) {
+        const endWrap = document.createElement('div');
+        endWrap.innerHTML = `
+          <label class="block font-bold text-stone-700 mb-1">End Date <span class="font-normal text-stone-400">(Optional)</span></label>
+          <input type="date" id="inputEndDate" class="w-full p-2.5 bg-white border border-stone-300 rounded-lg focus:outline-none">
+        `;
+        startWrap.insertAdjacentElement('afterend', endWrap);
+      }
+    }
+
+    const repeatBox = document.getElementById('repeatOptionsBox');
+    if (repeatBox && !document.getElementById('monthlySchoolYearPickerBox')) {
+      const syBox = document.createElement('div');
+      syBox.id = 'monthlySchoolYearPickerBox';
+      syBox.className = 'hidden pt-2 border-t border-amber-200 space-y-2';
+      syBox.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-1.5">
+          <span class="font-bold text-stone-700">Or Select School-Year Months (JUL–JUN):</span>
+          <div class="flex items-center gap-2">
+            <button type="button" id="btnSelectFutureSchoolYearMonths" class="text-[11px] font-semibold text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 px-2 py-0.5 rounded transition-colors">Select Future Months</button>
+            <button type="button" id="btnClearSchoolYearMonths" class="text-[11px] font-medium text-stone-600 hover:text-stone-900 underline">Clear</button>
+          </div>
+        </div>
+        <div id="monthlySchoolYearCheckboxes" class="grid grid-cols-4 sm:grid-cols-6 gap-1.5"></div>
+      `;
+      repeatBox.appendChild(syBox);
+
+      const warnBanner = document.createElement('div');
+      warnBanner.id = 'monthlyValidationWarning';
+      warnBanner.className = 'hidden mt-2 p-2.5 rounded-lg bg-rose-100 border border-rose-400 text-rose-950 text-[11px] font-medium leading-snug';
+      repeatBox.appendChild(warnBanner);
+
+      document.getElementById('btnSelectFutureSchoolYearMonths')?.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        selectFutureSchoolYearMonths();
+      });
+
+      document.getElementById('btnClearSchoolYearMonths')?.addEventListener('click', (ev) => {
+        ev.preventDefault();
+        document.querySelectorAll('#monthlySchoolYearCheckboxes input[type="checkbox"]').forEach(cb => {
+          cb.checked = false;
+        });
+      });
+
+      document.getElementById('inputRepeatEnd')?.addEventListener('change', () => {
+        clearMonthlyValidationWarning();
+      });
+      document.getElementById('inputRepeatEnd')?.addEventListener('input', () => {
+        clearMonthlyValidationWarning();
+      });
+    }
+  }
+
+  function populateMonthlySchoolYearCheckboxes(selectedDate) {
+    const grid = document.getElementById('monthlySchoolYearCheckboxes');
+    const box = document.getElementById('monthlySchoolYearPickerBox');
+    const freq = document.getElementById('inputFrequency')?.value;
+    if (!grid || !box) return;
+
+    clearMonthlyValidationWarning();
+
+    if (freq !== 'monthly') {
+      box.classList.add('hidden');
+      return;
+    }
+    box.classList.remove('hidden');
+    const baseMonthKey = (selectedDate || selectedDateStr || '').slice(0, 7);
+    grid.innerHTML = ACADEMIC_YEAR_MONTHS.map(m => `
+      <label class="flex items-center gap-1 px-2 py-1 rounded bg-white border border-amber-200 hover:border-amber-400 cursor-pointer text-[11px] font-semibold text-stone-700 select-none">
+        <input type="checkbox" value="${m.key}" ${m.key >= baseMonthKey ? 'checked' : ''} onchange="clearMonthlyValidationWarning()" class="rounded text-amber-800">
+        <span>${m.short}</span>
+      </label>
+    `).join('');
+  }
+  window.clearMonthlyValidationWarning = clearMonthlyValidationWarning;
+
+  const origToggleRepeat = window.toggleRepeatOptions;
+  window.toggleRepeatOptions = function () {
+    if (typeof origToggleRepeat === 'function') origToggleRepeat();
+    populateMonthlySchoolYearCheckboxes(document.getElementById('inputDate')?.value);
+  };
+
+  // Wrap expandTaskListToOccurrences to support consecutive multi-day endDate spans
+  const origExpand = window.expandTaskListToOccurrences;
+  window.expandTaskListToOccurrences = function (tasksSource, startStr, endStr, extraMeta = {}) {
+    const standardTasks = [];
+    const spanOccurrences = [];
+    const holidaySet = new Set(schoolHolidays.map(h => h.date));
+
+    (tasksSource || []).forEach(task => {
+      if (task.date && task.endDate && task.endDate > task.date && (task.frequency || 'once') === 'once') {
+        let cursor = parseLocalDate(task.date);
+        const last = parseLocalDate(task.endDate);
+        let guard = 0;
+        while (cursor <= last && guard < 400) {
+          guard++;
+          const dStr = formatDateISO(cursor);
+          const dow = cursor.getDay();
+          const skip = task.skipHolidays && (dow === 0 || dow === 6 || holidaySet.has(dStr));
+          if (!skip && dStr >= startStr && dStr <= endStr) {
+            spanOccurrences.push({
+              ...task,
+              ...extraMeta,
+              isSubtaskOccurrence: false,
+              occurrenceDate: dStr,
+              isCompleted: !!task.completed
+            });
+          }
+          cursor.setDate(cursor.getDate() + 1);
+        }
+        if (Array.isArray(task.subtasks) && task.subtasks.length > 0) {
+          standardTasks.push({ ...task, date: '' });
+        }
+      } else {
+        standardTasks.push(task);
+      }
+    });
+
+    return [...spanOccurrences, ...origExpand(standardTasks, startStr, endStr, extraMeta)];
+  };
+
+  // 4. MANUAL NUMERIC DATE ENTRY (MM/DD/YYYY + CALENDAR ICON) FOR ALL DATE INPUTS
+  function isoToMMDDYYYY(iso) {
+    if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '';
+    const [y, m, d] = iso.split('-');
+    return `${m}/${d}/${y}`;
+  }
+
+  function mmddyyyyToISO(val) {
+    const digits = (val || '').replace(/\D/g, '');
+    if (digits.length !== 8) return null;
+    const m = parseInt(digits.slice(0, 2), 10);
+    const d = parseInt(digits.slice(2, 4), 10);
+    const y = parseInt(digits.slice(4, 8), 10);
+    if (m < 1 || m > 12 || d < 1 || d > 31 || y < 1900 || y > 2100) return null;
+    const dt = new Date(y, m - 1, d);
+    if (dt.getFullYear() !== y || dt.getMonth() !== m - 1 || dt.getDate() !== d) return null;
+    return `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  }
+
+  function syncNumericDisplayFromNative(nativeInput) {
+    const display = nativeInput?.parentElement?.querySelector('.numeric-date-display');
+    if (display) display.value = isoToMMDDYYYY(nativeInput.value);
+  }
+
+  function upgradeDateInputToNumeric(nativeInput) {
+    if (!nativeInput || nativeInput.dataset.numericUpgraded === '1') {
+      syncNumericDisplayFromNative(nativeInput);
+      return;
+    }
+    nativeInput.dataset.numericUpgraded = '1';
+
+    const wrapper = document.createElement('div');
+    wrapper.className = 'relative flex items-center w-full';
+
+    const textInput = document.createElement('input');
+    textInput.type = 'text';
+    textInput.inputMode = 'numeric';
+    textInput.maxLength = 10;
+    textInput.placeholder = 'MM/DD/YYYY';
+    textInput.className = (nativeInput.className || 'w-full p-2 bg-white border border-stone-300 rounded-lg') + ' numeric-date-display pr-7 font-mono';
+    textInput.value = isoToMMDDYYYY(nativeInput.value);
+    if (nativeInput.required) textInput.required = true;
+
+    const calBtn = document.createElement('button');
+    calBtn.type = 'button';
+    calBtn.className = 'absolute right-2 text-stone-500 hover:text-amber-800 p-0.5';
+    calBtn.title = 'Open calendar picker';
+    calBtn.innerHTML = '<i class="fa-regular fa-calendar text-xs"></i>';
+    calBtn.onclick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (typeof nativeInput.showPicker === 'function') nativeInput.showPicker();
+      else nativeInput.click();
+    };
+
+    textInput.addEventListener('input', () => {
+      const digits = textInput.value.replace(/\D/g, '').slice(0, 8);
+      let formatted = digits;
+      if (digits.length > 4) formatted = `${digits.slice(0, 2)}/${digits.slice(2, 4)}/${digits.slice(4)}`;
+      else if (digits.length > 2) formatted = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+      textInput.value = formatted;
+
+      if (digits.length === 8) {
+        const iso = mmddyyyyToISO(formatted);
+        if (iso && nativeInput.value !== iso) {
+          nativeInput.value = iso;
+          nativeInput.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      } else if (digits.length === 0 && nativeInput.value !== '') {
+        nativeInput.value = '';
+        nativeInput.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+    });
+
+    textInput.addEventListener('blur', () => {
+      const iso = mmddyyyyToISO(textInput.value);
+      if (iso) {
+        textInput.value = isoToMMDDYYYY(iso);
+        if (nativeInput.value !== iso) {
+          nativeInput.value = iso;
+          nativeInput.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+      } else if (nativeInput.value) {
+        textInput.value = isoToMMDDYYYY(nativeInput.value);
+      }
+    });
+
+    nativeInput.addEventListener('change', () => {
+      textInput.value = isoToMMDDYYYY(nativeInput.value);
+    });
+
+    nativeInput.className = 'sr-only';
+    nativeInput.tabIndex = -1;
+
+    nativeInput.parentNode.insertBefore(wrapper, nativeInput);
+    wrapper.appendChild(textInput);
+    wrapper.appendChild(calBtn);
+    wrapper.appendChild(nativeInput);
+  }
+
+  function scanAndUpgradeAllDateInputs() {
+    document.querySelectorAll('input[type="date"]').forEach(upgradeDateInputToNumeric);
+  }
+
+  const origOpenTaskModal = window.openTaskModal;
+  window.openTaskModal = function () {
+    if (typeof origOpenTaskModal === 'function') origOpenTaskModal();
+    const endEl = document.getElementById('inputEndDate');
+    if (endEl) endEl.value = '';
+    const repeatEndEl = document.getElementById('inputRepeatEnd');
+    if (repeatEndEl) repeatEndEl.value = '';
+    populateMonthlySchoolYearCheckboxes(document.getElementById('inputDate')?.value);
+    scanAndUpgradeAllDateInputs();
+  };
+
+  const origOpenEditTaskModal = window.openEditTaskModal;
+  window.openEditTaskModal = function (id) {
+    if (typeof origOpenEditTaskModal === 'function') origOpenEditTaskModal(id);
+    const task = plannerTasks.find(t => t.id === id);
+    const endEl = document.getElementById('inputEndDate');
+    if (endEl) endEl.value = task?.endDate || '';
+    const repeatEndEl = document.getElementById('inputRepeatEnd');
+    if (repeatEndEl && !task?.repeatEnd) repeatEndEl.value = '';
+    populateMonthlySchoolYearCheckboxes(task?.date);
+    scanAndUpgradeAllDateInputs();
+  };
+
+  const origHandleTaskSubmit = window.handleTaskSubmit;
+  window.handleTaskSubmit = function (e) {
+    const editId = document.getElementById('editTaskId')?.value;
+    const freq = document.getElementById('inputFrequency')?.value;
+    const endDateVal = document.getElementById('inputEndDate')?.value || '';
+    const repeatEndVal = (document.getElementById('inputRepeatEnd')?.value || '').trim();
+    const checkedMonths = Array.from(document.querySelectorAll('#monthlySchoolYearCheckboxes input[type="checkbox"]:checked')).map(cb => cb.value);
+
+    // Block saving if Monthly is selected without either checking at least one JUL–JUN month or setting a Repeat Until date
+    if (freq === 'monthly' && checkedMonths.length === 0 && !repeatEndVal) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      showMonthlyValidationWarning(
+        '<strong>Action required before saving a Monthly task:</strong> Please either <strong>check at least one school-year month (JUL–JUN)</strong> above (or click <em>Select Future Months</em>), or enter a <strong>Repeat Until</strong> date.'
+      );
+      return false;
+    }
+    clearMonthlyValidationWarning();
+
+    if (freq === 'monthly' && checkedMonths.length > 0) {
+      e.preventDefault();
+      if (IS_READONLY_MODE) return;
+
+      const baseDate = document.getElementById('inputDate').value;
+      const baseEndDate = (document.getElementById('inputEndDate')?.value || '').trim();
+      const dayNum = parseInt(baseDate.split('-')[2], 10) || 1;
+
+      // Preserve multi-day duration if an End Date was entered on the task
+      let spanDays = 0;
+      if (baseDate && baseEndDate && baseEndDate > baseDate) {
+        const msPerDay = 24 * 60 * 60 * 1000;
+        spanDays = Math.round((parseLocalDate(baseEndDate) - parseLocalDate(baseDate)) / msPerDay);
+      }
+
+      const title = document.getElementById('inputTitle').value.trim();
+      const role = document.getElementById('inputRole').value;
+      const status = document.getElementById('inputStatus').value || 'Not Started';
+
+      const personSelVal = document.getElementById('inputPersonSelect').value;
+      let person = '';
+      if (personSelVal === '__CUSTOM__' || personSelVal === '__NEW__') {
+        person = document.getElementById('inputPersonCustom').value.trim();
+        if (person && !savedPeopleGroups.some(p => p.toLowerCase() === person.toLowerCase())) {
+          savedPeopleGroups.push(person);
+          savePeopleGroups();
+        }
+      } else {
+        person = personSelVal;
+      }
+
+      // Remove any prior auto-generated JUL-2026..JUN-2027 tags before attaching each month's tag
+      const baseTags = document.getElementById('inputTags').value
+        .split(',')
+        .map(s => s.trim().replace(/^#/, ''))
+        .filter(t => t && !/^(JUL|AUG|SEP|OCT|NOV|DEC|JAN|FEB|MAR|APR|MAY|JUN)-\d{4}$/i.test(t));
+
+      const startTime = document.getElementById('inputStartTime').value;
+      let endTime = document.getElementById('inputEndTime').value;
+      if (startTime && !endTime) endTime = addMinutesToTime24(startTime, 60);
+      const skipHolidays = !!document.getElementById('inputSkipHolidays')?.checked;
+      const link = document.getElementById('inputTaskLink').value.trim();
+      const notesEl = document.getElementById('inputTaskNotes') || document.getElementById('inputNotes');
+      const notes = notesEl ? notesEl.value.trim() : '';
+      const gcalEl = document.getElementById('inputGCal') || document.getElementById('inputGCalSync');
+      const gcal = !!(gcalEl && gcalEl.checked);
+      const gcalColorId = document.getElementById('inputGCalColorId')?.value || '';
+      const gcalGuestsRaw = document.getElementById('inputGCalGuests')?.value || '';
+      const gcalGuests = gcalGuestsRaw.split(/[,;\s]+/).map(s => s.trim()).filter(s => s.includes('@'));
+      const shareLive = !!document.getElementById('inputShareLive')?.checked;
+      const annualDefault = !!document.getElementById('inputAnnualDefault')?.checked;
+
+      // Remove original task if editing and converting to checked JUL-JUN monthly schedule
+      if (editId) {
+        const existingIdx = plannerTasks.findIndex(t => t.id === editId);
+        if (existingIdx !== -1) plannerTasks.splice(existingIdx, 1);
+      }
+
+      const holidaySet = new Set(schoolHolidays.map(h => h.date));
+      const monthInfoMap = new Map(ACADEMIC_YEAR_MONTHS.map(m => [m.key, m]));
+      const createdTasks = [];
+
+      checkedMonths.sort().forEach((ym, idx) => {
+        const [y, m] = ym.split('-').map(Number);
+        const maxDay = new Date(y, m, 0).getDate();
+        const clampedDay = String(Math.min(dayNum, maxDay)).padStart(2, '0');
+        let targetDateStr = `${ym}-${clampedDay}`;
+
+        if (skipHolidays) {
+          let cursor = parseLocalDate(targetDateStr);
+          let guard = 0;
+          while (guard < 31) {
+            const iso = formatDateISO(cursor);
+            const dow = cursor.getDay();
+            if (dow !== 0 && dow !== 6 && !holidaySet.has(iso)) {
+              targetDateStr = iso;
+              break;
+            }
+            cursor.setDate(cursor.getDate() + 1);
+            guard++;
+          }
+          if (targetDateStr.slice(0, 7) !== ym) return;
+          const finalDow = parseLocalDate(targetDateStr).getDay();
+          if (finalDow === 0 || finalDow === 6 || holidaySet.has(targetDateStr)) return;
+        }
+
+        // Preserve multi-day End Date offset or set End Date to the scheduled date
+        let targetEndDateStr = targetDateStr;
+        if (spanDays > 0) {
+          const endCursor = parseLocalDate(targetDateStr);
+          endCursor.setDate(endCursor.getDate() + spanDays);
+          targetEndDateStr = formatDateISO(endCursor);
+        }
+
+        // Default unique month tag (e.g., #JUL-2026, #AUG-2026) to differentiate each occurrence
+        const mMeta = monthInfoMap.get(ym);
+        const monthShort = mMeta ? mMeta.short : ym;
+        const defaultMonthTag = `${monthShort}-${y}`;
+        const occurrenceTags = Array.from(new Set([...baseTags, defaultMonthTag]));
+
+        const newTaskObj = {
+          id: `${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+          title,
+          role,
+          status,
+          person,
+          tags: occurrenceTags,
+          frequency: 'once',
+          date: targetDateStr,
+          endDate: targetEndDateStr,
+          startTime,
+          endTime,
+          skipHolidays,
+          completed: status === 'Completed',
+          completedDates: [],
+          gcal,
+          gcalColorId,
+          gcalGuests,
+          shareLive,
+          annualDefault,
+          link,
+          notes,
+          subtasks: []
+        };
+        plannerTasks.push(newTaskObj);
+        createdTasks.push(newTaskObj);
+      });
+
+      if (createdTasks.length === 0) {
+        showMonthlyValidationWarning(
+          '<strong>No valid school days found:</strong> Every checked month fell on a weekend or school holiday with <em>Skip school holidays &amp; weekends automatically</em> enabled. Please uncheck that option or select different months.'
+        );
+        return false;
+      }
+
+      saveTasks();
+      syncRoleAndPeopleDropdowns();
+      updateSharedFeedUIState();
+      closeTaskModal();
+      changeSelectedDate(createdTasks[0].date, true);
+      notifyTaskAddedVisualCue(
+        createdTasks[0],
+        `Scheduled ${createdTasks.length} Monthly Task${createdTasks.length === 1 ? '' : 's'} with End Dates & Month Tags`
+      );
+      if (currentView === 'monthly') renderMonthlyView();
+      if (currentView === 'overview') renderTaskOverview();
+      if (currentView === 'boss') renderBossSheet();
+      if (gcalSyncConfig.autoSync) {
+        createdTasks.forEach(t => {
+          if (t.gcal) autoSyncTaskToGoogleCalendar(t);
+        });
+      }
+      return;
+    }
+
+    if (typeof origHandleTaskSubmit === 'function') origHandleTaskSubmit(e);
+
+    const targetTask = editId
+      ? plannerTasks.find(t => t.id === editId)
+      : plannerTasks[plannerTasks.length - 1];
+    if (targetTask) {
+      targetTask.endDate = (endDateVal && endDateVal >= targetTask.date) ? endDateVal : '';
+      saveTasks();
+      renderPlannerSpread();
+      if (currentView === 'monthly') renderMonthlyView();
+      if (currentView === 'overview') renderTaskOverview();
+      if (currentView === 'boss') renderBossSheet();
+    }
+  };
+
+  // 5. PARENT-ONLY HIDE COMPLETED DOM FILTER (NEVER HIDES PARENT DUE TO COMPLETED SUBTASKS)
+  function applyHideCompletedDOMFilter() {
+    if (!hideCompletedGlobal) return;
+
+    document.querySelectorAll('#overviewTableBody tr').forEach(tr => {
+      if (tr.dataset.subtaskRow === '1') {
+        const parentTask = plannerTasks.find(t => t.id === tr.dataset.parentTaskId);
+        if (parentTask && (getEffectiveTaskStatus(parentTask) === 'Completed' || !!parentTask.completed)) {
+          tr.style.display = 'none';
+        }
+        return;
+      }
+      if (tr.dataset.parentCompleted === '1') {
+        tr.style.display = 'none';
+      }
+    });
+
+    document.querySelectorAll('#rightTaskChecklist > div, #bossFocusList > div').forEach(card => {
+      const cb = card.querySelector('input[type="checkbox"]');
+      if (cb && cb.checked && !card.dataset.isSubtaskCard) {
+        card.style.display = 'none';
+      }
+    });
+  }
+
+  const observer = new MutationObserver(() => {
+    scanAndUpgradeAllDateInputs();
+    applyHideCompletedDOMFilter();
+  });
+
+  window.addEventListener('DOMContentLoaded', () => {
+    injectGlobalHideCompletedButton();
+    injectMonthlyViewTabAndContainer();
+    enhanceTaskModalFields();
+    scanAndUpgradeAllDateInputs();
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+})();
+</script>
 </body>
+
 </html>
