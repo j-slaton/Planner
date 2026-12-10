@@ -162,7 +162,7 @@
     <div class="max-w-7xl mx-auto px-3 sm:px-4 py-2 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
       
       <!-- Row 1 (Mobile/Tablet) / Left Group (Desktop): Logo, Title, Compact Year Dropdown & Setup/Sync -->
-      <div class="flex items-center justify-between gap-2 min-w-0">
+      <div class="flex items-center justify-between gap-2 min-w-0 lg:shrink-0">
         <div class="flex items-center space-x-2 min-w-0">
           <div class="w-8 h-8 rounded-lg bg-amber-600 text-stone-100 flex items-center justify-center font-serif text-lg font-bold shadow-inner shrink-0">
             <i class="fa-solid fa-book-open"></i>
@@ -177,7 +177,7 @@
                 </select>
               </div>
             </h1>
-            <p class="hidden xl:block text-[11px] text-stone-400">Work-Week Binder &amp; Tracker</p>
+            <p class="hidden 2xl:block text-[11px] text-stone-400">Work-Week Binder &amp; Tracker</p>
           </div>
         </div>
 
@@ -193,7 +193,7 @@
       </div>
 
       <!-- Row 2 (Mobile/Tablet) / Right Group (Desktop): Primary View Tabs & Actions -->
-      <div class="flex items-center justify-between lg:justify-end gap-1.5 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0">
+      <div class="flex items-center justify-between lg:justify-end min-w-0 flex-1 gap-1.5 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0">
         <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <button onclick="switchBinderView('planner')" id="btn-view-planner" class="px-2.5 py-1.5 text-xs font-medium rounded-lg transition-all bg-amber-600 text-white shadow flex items-center gap-1 shrink-0">
             <i class="fa-solid fa-book"></i> <span>Planner</span>
@@ -222,7 +222,7 @@
             <span id="navGCalStatusDot" class="w-2 h-2 rounded-full bg-stone-400 shrink-0"></span>
             <i class="fa-solid fa-gear text-xs text-amber-300"></i>
             <span>Setup &amp; Sync</span>
-            <span id="navDriveSyncPill" class="hidden px-1.5 py-0.2 rounded bg-emerald-900/90 text-emerald-200 border border-emerald-600 text-[10px] font-semibold">Drive Synced</span>
+            <span id="navDriveSyncPill" class="hidden 2xl:inline-flex items-center px-1.5 py-0.2 rounded bg-emerald-900/90 text-emerald-200 border border-emerald-600 text-[10px] font-semibold">Drive Synced</span>
             <i class="fa-solid fa-chevron-down text-[10px] text-stone-400 ml-0.5"></i>
           </button>
         </div>
@@ -265,9 +265,10 @@
       <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-stone-400">Data, Backup &amp; Cloud Sync</div>
       <button type="button" onclick="closeSetupDropdown(); openSyncGuideModal();" class="w-full text-left px-3.5 py-2.5 hover:bg-stone-700 flex items-center gap-2.5 transition-colors">
         <i class="fa-brands fa-google text-amber-300 w-4 text-center"></i>
-        <div>
+        <div class="min-w-0">
           <div id="navGCalBtnLabel" class="font-semibold text-amber-200">Google Cloud Sync</div>
           <div class="text-[10px] text-stone-400">Calendar, Drive &amp; live coworker feeds</div>
+          <div id="dropdownDriveSyncStatus" class="hidden text-[10px] font-semibold text-emerald-300 mt-0.5 truncate"></div>
         </div>
       </button>
       <button type="button" onclick="closeSetupDropdown(); openBackupModal();" class="w-full text-left px-3.5 py-2.5 hover:bg-stone-700 flex items-center gap-2.5 transition-colors">
@@ -678,7 +679,7 @@
           </div>
 
           <!-- Overall Stats Card, Progression Monitor & Safe Draft Email Templates -->
-          <div class="bg-stone-200/70 p-4 rounded-xl border border-stone-300 space-y-4 flex flex-col">
+          <div class="bg-stone-200/70 p-4 rounded-xl border border-stone-300 space-y-4 flex flex-col min-w-0">
             <h3 class="font-serif text-base font-bold text-stone-900">Academic Year &amp; Progression Stats</h3>
             
             <div class="space-y-2 text-xs">
@@ -708,10 +709,10 @@
               </div>
 
               <!-- Month Focus Selector, Phases Toggle & Saved Templates -->
-              <div class="bg-white/90 p-2.5 rounded-lg border border-stone-300 space-y-2 text-[11px]">
-                <div class="flex items-center justify-between gap-2">
+              <div class="bg-white/90 p-2.5 rounded-lg border border-stone-300 space-y-2 text-[11px] min-w-0">
+                <div class="flex items-center justify-between gap-2 min-w-0">
                   <label for="briefFocusMonthSelect" class="font-bold text-stone-700 shrink-0">Focus Month:</label>
-                  <select id="briefFocusMonthSelect" onchange="handleBriefFocusMonthChange()" class="flex-1 bg-stone-50 border border-stone-300 rounded px-2 py-1 text-[11px] font-medium text-stone-900 focus:outline-none focus:border-amber-700">
+                  <select id="briefFocusMonthSelect" onchange="handleBriefFocusMonthChange()" class="flex-1 min-w-0 w-full truncate bg-stone-50 border border-stone-300 rounded px-2 py-1 text-[11px] font-medium text-stone-900 focus:outline-none focus:border-amber-700">
                     <!-- Populated dynamically -->
                   </select>
                 </div>
@@ -969,15 +970,30 @@
           <textarea id="inputTaskNotes" rows="2" placeholder="Paste additional URLs or checklist details..." class="w-full p-2 bg-white border border-stone-300 rounded-lg focus:outline-none resize-none"></textarea>
         </div>
 
-        <!-- Live Read-Only Sharing Toggle -->
-        <div class="bg-indigo-50/80 p-2.5 rounded-lg border border-indigo-200">
+        <!-- Live Sharing & Co-Op Task Collaboration -->
+        <div class="bg-indigo-50/80 p-3 rounded-lg border border-indigo-200 space-y-2.5">
           <label class="flex items-start gap-2 text-indigo-950 font-semibold cursor-pointer">
-            <input type="checkbox" id="inputShareLive" class="rounded text-indigo-700 mt-0.5">
+            <input type="checkbox" id="inputShareLive" onchange="toggleCollabIdBoxVisibility()" class="rounded text-indigo-700 mt-0.5">
             <span>
-              <i class="fa-solid fa-tower-broadcast text-indigo-700 mr-1"></i> Share Live with Shared Coworkers Only (Read-Only)
-              <span class="block text-[10px] font-normal text-stone-600 mt-0.5">Publishes live status updates strictly to the coworker emails you authorize. Viewers cannot edit or alter your tasks.</span>
+              <i class="fa-solid fa-tower-broadcast text-indigo-700 mr-1"></i> Share Live with Coworkers (Live Feed)
+              <span class="block text-[10px] font-normal text-stone-600 mt-0.5">Lets subscribed coworkers see this task's status, checklist, and notes automatically. Neither person overwrites the other's planner.</span>
             </span>
           </label>
+
+          <div id="collabIdInputBox" class="hidden pt-2 border-t border-indigo-200/80 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <label class="text-[11px] font-bold text-indigo-950">
+                <i class="fa-solid fa-people-arrows text-indigo-700 mr-1"></i> Work Together Code (Optional Co-Op Link)
+              </label>
+              <button type="button" onclick="generateTaskCollabId()" class="text-[10px] font-semibold bg-indigo-700 hover:bg-indigo-800 text-white px-2 py-0.5 rounded">
+                Generate Code
+              </button>
+            </div>
+            <input type="text" id="inputCollabId" placeholder="e.g., FALL1-AUDIT (share this code with your coworker)" class="w-full p-2 bg-white border border-indigo-300 rounded-lg font-mono text-xs focus:outline-none">
+            <p class="text-[10px] text-stone-600 leading-snug">
+              <strong>How Co-Op works:</strong> Give this short code to a coworker. When both of you put the same code on your copy of this task, your planner automatically shows their live checklist progress &amp; notes right under yours!
+            </p>
+          </div>
         </div>
 
         <div class="pt-1 flex flex-wrap items-center justify-between gap-2">
@@ -1247,6 +1263,31 @@
             <p class="text-[11px] text-stone-600">Share tasks marked <strong>"Share Live"</strong> strictly with your authorized coworkers as a read-only feed—and subscribe to coworkers' shared feeds to view them in your calendar &amp; Task Overview.</p>
           </div>
           <span id="sharedFeedPublishStatusBadge" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-white text-indigo-900 border border-indigo-300">Not Published</span>
+        </div>
+
+        <!-- Beginner-Friendly Quick Guide -->
+        <div class="bg-white/95 p-3 rounded-lg border border-indigo-200 space-y-2 text-[11px] text-stone-700">
+          <div class="font-bold text-indigo-950 flex items-center gap-1.5">
+            <i class="fa-solid fa-circle-info text-indigo-700"></i> Quick Guide: Two Simple Ways to Work with a Coworker
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div class="bg-sky-50/70 p-2 rounded border border-sky-200">
+              <div class="font-bold text-sky-950 mb-0.5">Option A: Invite to an Upcoming Task</div>
+              <ol class="list-decimal list-inside space-y-0.5 text-[10px] text-stone-700">
+                <li>Create a task, add your coworker's email in <strong>Calendar Guests</strong>, and save.</li>
+                <li>Your coworker sees the invite in <strong>Google Calendar &amp; Invites</strong> on that date.</li>
+                <li>They click <strong>Accept</strong> to RSVP and add it to their <strong>Day's Tasks</strong>.</li>
+              </ol>
+            </div>
+            <div class="bg-indigo-50/70 p-2 rounded border border-indigo-200">
+              <div class="font-bold text-indigo-950 mb-0.5">Option B: Work Together Live (Co-Op)</div>
+              <ol class="list-decimal list-inside space-y-0.5 text-[10px] text-stone-700">
+                <li>Click <strong>Publish / Update Live Feed</strong> below and share your <strong>Feed ID</strong> with your coworker.</li>
+                <li>Turn on <strong>Share Live</strong> on a task and give both copies the same <strong>Work Together Code</strong>.</li>
+                <li>Check off subtasks &amp; write notes—both planners show each other's live progress every 20 seconds.</li>
+              </ol>
+            </div>
+          </div>
         </div>
 
         <!-- 1. Publish Your Live Read-Only Feed (For Shared Coworkers Only) -->
@@ -2795,6 +2836,17 @@
     // --- RENDER BIGGER MONTH TABS ---
     function renderMonthTabs() {
       const bar = document.getElementById('monthTabsBar');
+      const mainEl = document.querySelector('main');
+      if (!bar) return;
+
+      if (currentView !== 'planner') {
+        bar.classList.add('hidden');
+        if (mainEl) mainEl.classList.remove('lg:pr-10');
+        return;
+      }
+
+      bar.classList.remove('hidden');
+      if (mainEl) mainEl.classList.add('lg:pr-10');
       bar.innerHTML = '';
       let activeTabEl = null;
 
@@ -3084,7 +3136,17 @@
                 <button onclick="copyGCalInviteToTask('${escapeHtml(ev.id)}', false)" class="text-[10px] font-bold text-amber-950 bg-amber-200/90 hover:bg-amber-300 px-2 py-0.5 inline-flex items-center gap-1 transition-colors" title="Add this Google Calendar event/invite directly into Day's Tasks below"><i class="fa-solid fa-plus text-[8px]"></i> Add as Task</button>
                 <button onclick="copyGCalInviteToTask('${escapeHtml(ev.id)}', true)" class="text-[10px] font-semibold text-amber-900 bg-amber-100 hover:bg-amber-200 border-l border-amber-400 px-1.5 py-0.5 inline-flex items-center" title="Add as Task and open editor to pick Role, Person, or Notes"><i class="fa-solid fa-sliders text-[8px]"></i></button>
               </div>`;
-          const copyTaskBtn = `${guestCountBadge}${editGuestsBtn}${addToDayBtn}`;
+          const rsvpActionBtns = (!IS_READONLY_MODE && ev.isInvite)
+            ? `<div class="inline-flex items-center rounded overflow-hidden border border-emerald-400 shadow-2xs shrink-0">
+                <button onclick="respondToGCalInvite('${escapeHtml(ev.id)}', 'accepted')" class="text-[10px] font-bold ${ev.responseStatus === 'accepted' ? 'bg-emerald-700 text-white' : 'bg-emerald-100 hover:bg-emerald-200 text-emerald-950'} px-2 py-0.5 inline-flex items-center gap-1" title="Accept invite on Google Calendar and add to Day's Tasks">
+                  <i class="fa-solid fa-check text-[8px]"></i> Accept
+                </button>
+                <button onclick="respondToGCalInvite('${escapeHtml(ev.id)}', 'declined')" class="text-[10px] font-semibold ${ev.responseStatus === 'declined' ? 'bg-rose-700 text-white' : 'bg-rose-50 hover:bg-rose-100 text-rose-900'} border-l border-emerald-400 px-1.5 py-0.5 inline-flex items-center gap-1" title="Decline invite on Google Calendar">
+                  <i class="fa-solid fa-xmark text-[8px]"></i> Decline
+                </button>
+              </div>`
+            : '';
+          const copyTaskBtn = `${rsvpActionBtns}${guestCountBadge}${editGuestsBtn}${addToDayBtn}`;
 
           const openLink = ev.htmlLink
             ? `<a href="${escapeHtml(ev.htmlLink)}" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:text-sky-950 shrink-0 p-0.5" title="Open Invite in Google Calendar"><i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i></a>`
@@ -3237,6 +3299,7 @@
                 <div class="min-w-0 flex-1">
                   <div class="${t.isCompleted ? 'line-through text-stone-400' : 'text-stone-900 font-semibold'} break-words">${linkifyText(t.title)}</div>
                   ${(!t.isSubtaskOccurrence && t.notes) ? `<p class="text-[11px] text-stone-600 mt-0.5 italic break-words">${linkifyText(t.notes)}</p>` : ''}
+                  ${(!t.isSubtaskOccurrence ? renderCoworkerCoopProgressHtml(t) : '')}
                   <div class="flex flex-wrap items-center gap-1 mt-1">
                     ${parentTaskPill}
                     ${fromGCalBadge}
@@ -4769,6 +4832,8 @@
       document.getElementById('inputGCalGuests').value = '';
       document.getElementById('inputTaskNotes').value = '';
       document.getElementById('inputShareLive').checked = false;
+      if (document.getElementById('inputCollabId')) document.getElementById('inputCollabId').value = '';
+      toggleCollabIdBoxVisibility();
       document.getElementById('inputGCal').checked = true;
       document.getElementById('inputAnnualDefault').checked = true;
       toggleRepeatOptions();
@@ -4812,6 +4877,8 @@
       document.getElementById('inputGCalGuests').value = Array.isArray(task.gcalGuests) ? task.gcalGuests.join(', ') : (task.gcalGuests || '');
       document.getElementById('inputTaskNotes').value = task.notes || '';
       document.getElementById('inputShareLive').checked = !!task.shareLive;
+      if (document.getElementById('inputCollabId')) document.getElementById('inputCollabId').value = task.collabId || '';
+      toggleCollabIdBoxVisibility();
       document.getElementById('inputGCal').checked = task.gcal;
       document.getElementById('inputAnnualDefault').checked = !!task.annualDefault;
       toggleRepeatOptions();
@@ -4857,6 +4924,7 @@
       const gcalGuests = gcalGuestsRaw.split(/[,;\s]+/).map(s => s.trim()).filter(s => s.includes('@'));
       const notes = document.getElementById('inputTaskNotes').value.trim();
       const shareLive = document.getElementById('inputShareLive').checked;
+      const collabId = shareLive ? (document.getElementById('inputCollabId')?.value || '').trim() : '';
       const gcal = document.getElementById('inputGCal').checked;
       const annualDefault = document.getElementById('inputAnnualDefault').checked;
 
@@ -4868,7 +4936,7 @@
             ...plannerTasks[idx],
             title, role, status,
             completed: (status === 'Completed'),
-            person, tags, date, startTime, endTime, frequency, repeatEnd, skipHolidays, link, gcalColorId, gcalGuests, notes, shareLive, gcal, annualDefault
+            person, tags, date, startTime, endTime, frequency, repeatEnd, skipHolidays, link, gcalColorId, gcalGuests, notes, shareLive, collabId, gcal, annualDefault
           };
           savedTaskRef = plannerTasks[idx];
         }
@@ -4876,7 +4944,7 @@
         savedTaskRef = {
           id: Date.now().toString(),
           title, role, status,
-          person, tags, date, startTime, endTime, frequency, repeatEnd, skipHolidays, link, gcalColorId, gcalGuests, notes, shareLive, gcal, annualDefault,
+          person, tags, date, startTime, endTime, frequency, repeatEnd, skipHolidays, link, gcalColorId, gcalGuests, notes, shareLive, collabId, gcal, annualDefault,
           completed: (status === 'Completed'),
           completedDates: [],
           subtasks: []
@@ -5721,12 +5789,20 @@
       }
       const navDrivePill = document.getElementById('navDriveSyncPill');
       const driveBadge = document.getElementById('gdriveSyncStatusBadge');
+      const dropdownDriveStatus = document.getElementById('dropdownDriveSyncStatus');
       if (gcalSyncConfig.driveLastSyncedAt) {
         if (navDrivePill) {
           navDrivePill.classList.remove('hidden');
           navDrivePill.title = `Last auto-saved to Google Drive: ${gcalSyncConfig.driveLastSyncedAt}`;
         }
         if (driveBadge) driveBadge.innerText = `Synced ${gcalSyncConfig.driveLastSyncedAt}`;
+        if (dropdownDriveStatus) {
+          dropdownDriveStatus.classList.remove('hidden');
+          dropdownDriveStatus.innerText = `Drive Synced • ${gcalSyncConfig.driveLastSyncedAt}`;
+        }
+        if (!connected && navDot) {
+          navDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0';
+        }
       }
     }
 
@@ -5934,6 +6010,7 @@
         .filter(t => !!t.shareLive)
         .map(t => ({
           id: t.id,
+          collabId: (t.collabId || '').trim(),
           title: t.title,
           role: t.role,
           person: t.person || '',
@@ -6719,6 +6796,118 @@
       const container = document.getElementById('dailyChecklistContainer');
       if (container) container.scrollTo({ top: 0, behavior: 'smooth' });
       setTimeout(() => highlightTaskRowInView(taskId), 40);
+    }
+
+    function toggleCollabIdBoxVisibility() {
+      const checked = !!document.getElementById('inputShareLive')?.checked;
+      const box = document.getElementById('collabIdInputBox');
+      if (box) box.classList.toggle('hidden', !checked);
+    }
+
+    function generateTaskCollabId() {
+      const titleVal = (document.getElementById('inputTitle')?.value || 'TASK')
+        .replace(/[^a-zA-Z0-9]/g, '')
+        .toUpperCase()
+        .slice(0, 6) || 'TASK';
+      const rand = Math.random().toString(36).substring(2, 6).toUpperCase();
+      const inp = document.getElementById('inputCollabId');
+      if (inp) inp.value = `${titleVal}-${rand}`;
+    }
+
+    function getCoworkerCoopMatches(task) {
+      const code = (task?.collabId || '').trim().toLowerCase();
+      if (!code) return [];
+      const subs = Array.isArray(sharedFeedConfig.subscriptions) ? sharedFeedConfig.subscriptions : [];
+      const matches = [];
+      subs.forEach(sub => {
+        const owner = sub.label || sub.ownerName || 'Coworker';
+        (sub.tasks || []).forEach(st => {
+          if ((st.collabId || '').trim().toLowerCase() === code) {
+            matches.push({ owner, task: st, lastFetchedAt: sub.lastFetchedAt || '' });
+          }
+        });
+      });
+      return matches;
+    }
+
+    function renderCoworkerCoopProgressHtml(task) {
+      const matches = getCoworkerCoopMatches(task);
+      const code = (task?.collabId || '').trim();
+      const codeBadge = code
+        ? `<div class="mt-1 inline-flex items-center gap-1 text-[9px] font-mono font-semibold text-indigo-900 bg-indigo-100/80 border border-indigo-300 px-1.5 py-0.2 rounded" title="Share this Work Together Code with a coworker so your tasks link live"><i class="fa-solid fa-people-arrows text-[8px]"></i> Co-Op Code: ${escapeHtml(code)}</div>`
+        : '';
+
+      if (matches.length === 0) return codeBadge;
+
+      const cards = matches.map(m => {
+        const cSubs = Array.isArray(m.task.subtasks) ? m.task.subtasks : [];
+        const cDone = cSubs.filter(s => s.completed).length;
+        const subList = cSubs.length > 0
+          ? `<div class="mt-1 space-y-0.5 pl-1.5 border-l-2 border-indigo-300">
+              ${cSubs.map(s => `<div class="text-[10px] ${s.completed ? 'line-through text-stone-400' : 'text-stone-700'}">
+                <i class="fa-${s.completed ? 'solid fa-square-check text-emerald-700' : 'regular fa-square text-stone-400'} mr-1"></i>${escapeHtml(s.text)}
+              </div>`).join('')}
+            </div>`
+          : '';
+        return `
+          <div class="mt-1.5 p-2 rounded bg-indigo-50/90 border border-indigo-200 text-[10px] space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-bold text-indigo-950"><i class="fa-solid fa-people-arrows text-indigo-700 mr-1"></i> ${escapeHtml(m.owner)} (Live Co-Op)</span>
+              <span class="font-semibold px-1.5 py-0.2 rounded bg-white border border-indigo-300 text-indigo-900">${escapeHtml(m.task.status || 'In Progress')}${cSubs.length ? ` • ${cDone}/${cSubs.length} steps` : ''}</span>
+            </div>
+            ${m.task.notes ? `<div class="text-stone-700 italic">Note: ${linkifyText(m.task.notes)}</div>` : ''}
+            ${subList}
+          </div>
+        `;
+      }).join('');
+
+      return `${codeBadge}${cards}`;
+    }
+
+    async function respondToGCalInvite(gcalEventId, responseStatus) {
+      if (IS_READONLY_MODE) return;
+      const ev = pulledGCalEvents.find(item => item.id === gcalEventId);
+      if (!ev) return;
+
+      if (!hasValidGCalToken()) {
+        alert('Please click "Connect & Sync" in Google Cloud Sync first to accept or decline invites.');
+        return;
+      }
+
+      try {
+        const calId = encodeURIComponent(gcalSyncConfig.calendarId || 'primary');
+        const getRes = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${calId}/events/${encodeURIComponent(gcalEventId)}`, {
+          headers: { Authorization: `Bearer ${gcalAccessToken}` }
+        });
+        if (!getRes.ok) throw new Error(`Could not load invite (${getRes.status})`);
+        const rawEv = await getRes.json();
+
+        const updatedAttendees = (rawEv.attendees || []).map(att =>
+          att.self ? { ...att, responseStatus } : att
+        );
+
+        const patchRes = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${calId}/events/${encodeURIComponent(gcalEventId)}?sendUpdates=all`, {
+          method: 'PATCH',
+          headers: {
+            Authorization: `Bearer ${gcalAccessToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ attendees: updatedAttendees })
+        });
+        if (!patchRes.ok) throw new Error(`Could not send RSVP (${patchRes.status})`);
+
+        ev.responseStatus = responseStatus;
+        localStorage.setItem('paper_planner_gcal_events_v4', JSON.stringify(pulledGCalEvents));
+
+        if (responseStatus === 'accepted') {
+          copyGCalInviteToTask(gcalEventId, false);
+        } else {
+          renderPlannerSpread();
+        }
+      } catch (err) {
+        console.error('RSVP error:', err);
+        alert('Could not update invite response: ' + err.message);
+      }
     }
 
     function copyGCalInviteToTask(gcalEventId, openEditor = false) {
@@ -7581,26 +7770,6 @@
 
     const visibleMonthCount = ACADEMIC_YEAR_MONTHS.filter(m => !hiddenMonthKeys.has(m.key)).length;
 
-    const pillsHtml = ACADEMIC_YEAR_MONTHS.map((m, idx) => {
-      const isHidden = hiddenMonthKeys.has(m.key);
-      const isAnchor = idx === anchorIdx;
-      const inWindow = monthlyWindowMode === 'window3' && activeWindowIndices.has(idx);
-      let pillClass = 'px-2 py-1 text-[11px] font-bold rounded-md border transition-colors inline-flex items-center gap-1 ';
-      if (isHidden) {
-        pillClass += 'bg-stone-100 text-stone-400 border-stone-200 line-through opacity-75 hover:opacity-100';
-      } else if (isAnchor && monthlyWindowMode === 'window3') {
-        pillClass += 'bg-amber-700 text-white border-amber-800 shadow-2xs';
-      } else if (inWindow) {
-        pillClass += 'bg-amber-100 text-amber-950 border-amber-300';
-      } else {
-        pillClass += 'bg-white hover:bg-amber-50 text-stone-700 border-stone-300';
-      }
-      const eyeIcon = isHidden
-        ? '<i class="fa-regular fa-eye-slash text-[9px]"></i>'
-        : '<i class="fa-regular fa-eye text-[9px] opacity-75"></i>';
-      return `<button type="button" onclick="if(event.shiftKey){setMonthlyAnchorIdx(${idx});}else{toggleMonthVisibility('${m.key}');}" class="${pillClass}" title="${isHidden ? 'Click to show ' + m.name : 'Click to hide ' + m.name + ' (Shift+Click to focus)'}">${eyeIcon}<span>${m.short}</span></button>`;
-    }).join('');
-
     const bulkPickerHtml = isMonthBulkPickerOpen ? `
       <div class="w-full pt-2 mt-2 border-t border-stone-200 flex flex-col gap-2">
         <div class="flex flex-wrap items-center justify-between gap-2 text-[11px]">
@@ -7628,29 +7797,32 @@
     ` : '';
 
     navBar.innerHTML = `
-      <div class="flex flex-wrap items-center gap-1.5">
-        <button type="button" onclick="setMonthlyAnchorIdx(${anchorIdx - 1})" ${prevDisabled ? 'disabled' : ''}
-          class="px-2.5 py-1 text-xs font-semibold rounded-lg border border-stone-300 bg-stone-50 hover:bg-stone-200 disabled:opacity-40 disabled:pointer-events-none text-stone-700">
-          <i class="fa-solid fa-chevron-left mr-1 text-[10px]"></i>Prev
-        </button>
-        <span class="text-xs font-serif font-bold text-stone-800 px-1.5">
-          ${monthlyWindowMode === 'window3'
-            ? `Focus: <span class="text-amber-800">${anchorMonth ? anchorMonth.name : ''}</span> (Prior, Current &amp; Next)`
-            : `Showing ${visibleMonthCount} of 12 Months`}
-        </span>
-        <button type="button" onclick="setMonthlyAnchorIdx(${anchorIdx + 1})" ${nextDisabled ? 'disabled' : ''}
-          class="px-2.5 py-1 text-xs font-semibold rounded-lg border border-stone-300 bg-stone-50 hover:bg-stone-200 disabled:opacity-40 disabled:pointer-events-none text-stone-700">
-          Next<i class="fa-solid fa-chevron-right ml-1 text-[10px]"></i>
-        </button>
-        <button type="button" onclick="toggleMonthBulkPicker()" class="ml-1 px-2.5 py-1 text-[11px] font-semibold rounded-lg border ${isMonthBulkPickerOpen ? 'bg-stone-800 text-white border-stone-900' : 'bg-amber-50 hover:bg-amber-100 text-amber-950 border-amber-300'} flex items-center gap-1">
-          <i class="fa-solid fa-sliders text-[10px]"></i>
-          <span>Manage Months (${visibleMonthCount}/12)</span>
-        </button>
-        ${hiddenMonthKeys.size > 0
-          ? `<button type="button" onclick="showAllHiddenMonths()" class="px-2 py-1 text-[11px] font-semibold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-lg">Show All</button>`
-          : ''}
+      <div class="flex flex-wrap items-center justify-between gap-2 w-full">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="setMonthlyAnchorIdx(${anchorIdx - 1})" ${prevDisabled ? 'disabled' : ''}
+            class="px-2.5 py-1 text-xs font-semibold rounded-lg border border-stone-300 bg-stone-50 hover:bg-stone-200 disabled:opacity-40 disabled:pointer-events-none text-stone-700">
+            <i class="fa-solid fa-chevron-left mr-1 text-[10px]"></i>Prev
+          </button>
+          <span class="text-xs font-serif font-bold text-stone-800 px-1.5">
+            ${monthlyWindowMode === 'window3'
+              ? `Focus: <span class="text-amber-800">${anchorMonth ? anchorMonth.name : ''}</span> (Prior, Current &amp; Next)`
+              : `Showing ${visibleMonthCount} of 12 Months`}
+          </span>
+          <button type="button" onclick="setMonthlyAnchorIdx(${anchorIdx + 1})" ${nextDisabled ? 'disabled' : ''}
+            class="px-2.5 py-1 text-xs font-semibold rounded-lg border border-stone-300 bg-stone-50 hover:bg-stone-200 disabled:opacity-40 disabled:pointer-events-none text-stone-700">
+            Next<i class="fa-solid fa-chevron-right ml-1 text-[10px]"></i>
+          </button>
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button type="button" onclick="toggleMonthBulkPicker()" class="px-2.5 py-1 text-[11px] font-semibold rounded-lg border ${isMonthBulkPickerOpen ? 'bg-stone-800 text-white border-stone-900' : 'bg-amber-50 hover:bg-amber-100 text-amber-950 border-amber-300'} flex items-center gap-1">
+            <i class="fa-solid fa-sliders text-[10px]"></i>
+            <span>Manage Months (${visibleMonthCount}/12)</span>
+          </button>
+          ${hiddenMonthKeys.size > 0
+            ? `<button type="button" onclick="showAllHiddenMonths()" class="px-2 py-1 text-[11px] font-semibold text-emerald-900 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 rounded-lg">Show All</button>`
+            : ''}
+        </div>
       </div>
-      <div class="flex flex-wrap items-center gap-1" title="Click any month pill to toggle visibility">${pillsHtml}</div>
       ${bulkPickerHtml}
     `;
 
@@ -7857,6 +8029,7 @@
         if (b) b.className = inactiveTabCls;
       });
       if (btnMonthly) btnMonthly.className = activeTabCls;
+      renderMonthTabs();
       renderMonthlyView();
       return;
     }
