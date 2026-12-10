@@ -125,6 +125,33 @@
     .task-just-added-highlight {
       animation: taskAddedPulse 2.4s ease-out forwards;
     }
+
+    /* Mobile & Tablet Responsive Enhancements */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @media (max-width: 1023px) {
+      /* Prevent iOS auto-zoom on inputs/selects/textareas */
+      input[type="text"], input[type="date"], input[type="time"], input[type="email"], input[type="url"], select, textarea {
+        font-size: 16px !important;
+      }
+      /* Compact calendar cells on mobile so 7 columns remain clean and legible */
+      #calendarGrid > div {
+        min-height: 54px !important;
+        padding: 3px !important;
+      }
+      #calendarGrid .cal-pill-text {
+        display: none;
+      }
+      #calendarGrid .cal-pill-dot {
+        display: inline-block;
+      }
+    }
+    @media (min-width: 1024px) {
+      #calendarGrid .cal-pill-dot {
+        display: none;
+      }
+    }
   </style>
 </head>
 
@@ -132,64 +159,134 @@
 
   <!-- TOP NAVIGATION BAR -->
   <header class="bg-stone-800 text-stone-100 shadow-md border-b border-stone-700 sticky top-0 z-30">
-    <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+    <div class="max-w-7xl mx-auto px-3 sm:px-4 py-2 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
       
-      <!-- Logo & School Year Selector -->
-      <div class="flex items-center space-x-3">
-        <div class="w-9 h-9 rounded-lg bg-amber-600 text-stone-100 flex items-center justify-center font-serif text-xl font-bold shadow-inner">
-          <i class="fa-solid fa-book-open"></i>
+      <!-- Row 1 (Mobile/Tablet) / Left Group (Desktop): Logo, Title, Compact Year Dropdown & Setup/Sync -->
+      <div class="flex items-center justify-between gap-2 min-w-0">
+        <div class="flex items-center space-x-2 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-amber-600 text-stone-100 flex items-center justify-center font-serif text-lg font-bold shadow-inner shrink-0">
+            <i class="fa-solid fa-book-open"></i>
+          </div>
+          <div class="min-w-0">
+            <h1 class="font-serif text-base sm:text-lg font-semibold tracking-wide flex items-center gap-2">
+              <span class="truncate">Academic Planner</span>
+              <!-- Compact Multi-Year Selector (26–27 on mobile, 2026–27 on desktop) -->
+              <div class="inline-flex items-center bg-stone-700 border border-stone-600 rounded px-1.5 py-0.5 shrink-0">
+                <select id="schoolYearSelect" onchange="handleSchoolYearChange(this.value)" class="bg-transparent text-xs font-sans font-semibold text-amber-200 focus:outline-none cursor-pointer">
+                  <!-- Populated dynamically -->
+                </select>
+              </div>
+            </h1>
+            <p class="hidden xl:block text-[11px] text-stone-400">Work-Week Binder &amp; Tracker</p>
+          </div>
         </div>
-        <div>
-          <h1 class="font-serif text-lg font-semibold tracking-wide flex flex-wrap items-center gap-2">
-            Academic Paper Planner
-            <!-- Multi-Year Selector -->
-            <div class="inline-flex items-center bg-stone-700 border border-stone-600 rounded px-1.5 py-0.5">
-              <select id="schoolYearSelect" onchange="handleSchoolYearChange(this.value)" class="bg-transparent text-xs font-sans font-semibold text-amber-200 focus:outline-none cursor-pointer">
-                <!-- Populated dynamically -->
-              </select>
-            </div>
-          </h1>
-          <p class="text-[11px] text-stone-400">School Work-Week Binder, Daily Notes & Executive Tracker</p>
+
+        <!-- Mobile/Tablet Setup & Sync Trigger (shown below lg, hidden on lg+ where right-side group renders it) -->
+        <div class="flex lg:hidden items-center gap-1.5 shrink-0 edit-only-control">
+          <button type="button" onclick="toggleSetupDropdown(event)" class="px-2.5 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-amber-200 border border-stone-600 rounded-lg transition-all flex items-center gap-1.5 shadow-sm shrink-0" title="Setup, Backup & Google Cloud Sync">
+            <span class="w-2 h-2 rounded-full bg-stone-400 shrink-0 sync-status-dot-mirror"></span>
+            <i class="fa-solid fa-gear text-xs text-amber-300"></i>
+            <span class="hidden sm:inline">Setup &amp; Sync</span>
+            <i class="fa-solid fa-chevron-down text-[10px] text-stone-400"></i>
+          </button>
         </div>
       </div>
 
-      <!-- Action Controls & Tabs -->
-      <div class="flex flex-wrap items-center gap-2">
-        <button onclick="switchBinderView('planner')" id="btn-view-planner" class="px-3 py-1.5 text-xs font-medium rounded-lg transition-all bg-amber-600 text-white shadow">
-          <i class="fa-solid fa-book mr-1"></i> Planner
-        </button>
-        <button onclick="switchBinderView('overview')" id="btn-view-overview" class="px-3 py-1.5 text-xs font-medium text-stone-300 hover:text-white hover:bg-stone-700 rounded-lg transition-all">
-          <i class="fa-solid fa-table-list mr-1"></i> Task Overview & Rollover
-        </button>
-        <button onclick="switchBinderView('boss')" id="btn-view-boss" class="px-3 py-1.5 text-xs font-medium text-stone-300 hover:text-white hover:bg-stone-700 rounded-lg transition-all">
-          <i class="fa-solid fa-chart-pie mr-1"></i> Summary
-        </button>
-        <button onclick="openRolesModal()" class="edit-only-control px-3 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-emerald-200 border border-stone-600 rounded-lg transition-all flex items-center gap-1.5">
-          <i class="fa-solid fa-users-gear text-xs"></i> Roles & People
-        </button>
-        <button onclick="openHolidayModal()" class="edit-only-control px-3 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-rose-200 border border-stone-600 rounded-lg transition-all flex items-center gap-1.5">
-          <i class="fa-solid fa-umbrella-beach text-xs"></i> Holidays
-        </button>
-        <button onclick="openBackupModal()" class="edit-only-control px-3 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-stone-200 border border-stone-600 rounded-lg transition-all flex items-center gap-1.5" title="Download full JSON backup or restore saved planner data">
-          <i class="fa-solid fa-shield-halved text-xs text-emerald-300"></i> Backup
-        </button>
-        <button onclick="openSyncGuideModal()" id="navGCalSyncBtn" class="edit-only-control px-3 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-amber-300 border border-stone-600 rounded-lg transition-all flex items-center gap-1.5" title="Google Calendar, Google Drive & Live Coworker Feed Sharing">
-          <span id="navGCalStatusDot" class="w-2 h-2 rounded-full bg-stone-400"></span>
-          <i class="fa-brands fa-google text-xs"></i> <span id="navGCalBtnLabel">Google Cloud Sync</span>
-          <span id="navDriveSyncPill" class="hidden ml-1 px-1.5 py-0.2 rounded bg-emerald-900/90 text-emerald-200 border border-emerald-600 text-[10px] font-semibold">Drive Synced</span>
-        </button>
+      <!-- Row 2 (Mobile/Tablet) / Right Group (Desktop): Primary View Tabs & Actions -->
+      <div class="flex items-center justify-between lg:justify-end gap-1.5 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0">
+        <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <button onclick="switchBinderView('planner')" id="btn-view-planner" class="px-2.5 py-1.5 text-xs font-medium rounded-lg transition-all bg-amber-600 text-white shadow flex items-center gap-1 shrink-0">
+            <i class="fa-solid fa-book"></i> <span>Planner</span>
+          </button>
+          <button onclick="switchBinderView('overview')" id="btn-view-overview" class="px-2.5 py-1.5 text-xs font-medium text-stone-300 hover:text-white hover:bg-stone-700 rounded-lg transition-all flex items-center gap-1 shrink-0">
+            <i class="fa-solid fa-table-list"></i> <span>Overview</span>
+          </button>
+          <button onclick="switchBinderView('boss')" id="btn-view-boss" class="px-2.5 py-1.5 text-xs font-medium text-stone-300 hover:text-white hover:bg-stone-700 rounded-lg transition-all flex items-center gap-1 shrink-0">
+            <i class="fa-solid fa-chart-pie"></i> <span>Summary</span>
+          </button>
+        </div>
+
+        <!-- Desktop Direct Buttons for Roles & Holidays -->
+        <div class="hidden xl:flex items-center gap-1.5 pl-1.5 border-l border-stone-700 shrink-0">
+          <button onclick="openRolesModal()" class="edit-only-control px-2.5 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-emerald-200 border border-stone-600 rounded-lg transition-all flex items-center gap-1.5 shrink-0">
+            <i class="fa-solid fa-users-gear text-xs"></i> Roles &amp; People
+          </button>
+          <button onclick="openHolidayModal()" class="edit-only-control px-2.5 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-rose-200 border border-stone-600 rounded-lg transition-all flex items-center gap-1.5 shrink-0">
+            <i class="fa-solid fa-umbrella-beach text-xs"></i> Holidays
+          </button>
+        </div>
+
+        <!-- Desktop "Setup & Sync" Trigger Button -->
+        <div class="edit-only-control shrink-0" id="setupMenuWrapper">
+          <button type="button" onclick="toggleSetupDropdown(event)" id="navGCalSyncBtn" class="hidden lg:flex px-2.5 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-amber-200 border border-stone-600 rounded-lg transition-all items-center gap-1.5 shadow-sm shrink-0" title="Setup, Backup & Google Cloud Sync">
+            <span id="navGCalStatusDot" class="w-2 h-2 rounded-full bg-stone-400 shrink-0"></span>
+            <i class="fa-solid fa-gear text-xs text-amber-300"></i>
+            <span>Setup &amp; Sync</span>
+            <span id="navDriveSyncPill" class="hidden px-1.5 py-0.2 rounded bg-emerald-900/90 text-emerald-200 border border-emerald-600 text-[10px] font-semibold">Drive Synced</span>
+            <i class="fa-solid fa-chevron-down text-[10px] text-stone-400 ml-0.5"></i>
+          </button>
+        </div>
       </div>
 
     </div>
+
+    <!-- Mobile Touch Backdrop (tapping outside closes Setup & Sync menu cleanly on iOS/Android) -->
+    <div id="setupDropdownBackdrop" onclick="closeSetupDropdown()" class="hidden fixed inset-0 bg-stone-950/40 z-40 lg:bg-transparent"></div>
+
+    <!-- Setup & Sync Dropdown Menu (Outside overflow-x-auto so desktop never clips it & mobile can always dismiss it) -->
+    <div id="setupDropdownMenu" class="hidden fixed right-3 sm:right-4 top-12 w-64 bg-stone-800 border border-stone-600 rounded-xl shadow-2xl py-1.5 z-50 text-xs text-stone-100">
+      <div class="flex items-center justify-between px-3 py-1 border-b border-stone-700/80 mb-1">
+        <span class="text-[10px] font-bold uppercase tracking-wider text-amber-300">Setup &amp; Sync</span>
+        <button type="button" onclick="closeSetupDropdown()" class="w-6 h-6 rounded-md text-stone-400 hover:text-white hover:bg-stone-700 flex items-center justify-center" title="Close menu" aria-label="Close Setup & Sync menu">
+          <i class="fa-solid fa-xmark text-xs"></i>
+        </button>
+      </div>
+
+      <!-- Planner Configuration (visible on tablet/mobile where top bar buttons hide) -->
+      <div class="xl:hidden">
+        <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-stone-400">Planner Configuration</div>
+        <button type="button" onclick="closeSetupDropdown(); openRolesModal();" class="w-full text-left px-3.5 py-2.5 hover:bg-stone-700 flex items-center gap-2.5 transition-colors">
+          <i class="fa-solid fa-users-gear text-emerald-300 w-4 text-center"></i>
+          <div>
+            <div class="font-semibold text-emerald-200">Roles &amp; People</div>
+            <div class="text-[10px] text-stone-400">Manage categories, staff &amp; colors</div>
+          </div>
+        </button>
+        <button type="button" onclick="closeSetupDropdown(); openHolidayModal();" class="w-full text-left px-3.5 py-2.5 hover:bg-stone-700 flex items-center gap-2.5 transition-colors">
+          <i class="fa-solid fa-umbrella-beach text-rose-300 w-4 text-center"></i>
+          <div>
+            <div class="font-semibold text-rose-200">School Holidays</div>
+            <div class="text-[10px] text-stone-400">Configure non-work days &amp; breaks</div>
+          </div>
+        </button>
+        <div class="my-1 border-t border-stone-700"></div>
+      </div>
+
+      <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-stone-400">Data, Backup &amp; Cloud Sync</div>
+      <button type="button" onclick="closeSetupDropdown(); openSyncGuideModal();" class="w-full text-left px-3.5 py-2.5 hover:bg-stone-700 flex items-center gap-2.5 transition-colors">
+        <i class="fa-brands fa-google text-amber-300 w-4 text-center"></i>
+        <div>
+          <div id="navGCalBtnLabel" class="font-semibold text-amber-200">Google Cloud Sync</div>
+          <div class="text-[10px] text-stone-400">Calendar, Drive &amp; live coworker feeds</div>
+        </div>
+      </button>
+      <button type="button" onclick="closeSetupDropdown(); openBackupModal();" class="w-full text-left px-3.5 py-2.5 hover:bg-stone-700 flex items-center gap-2.5 transition-colors">
+        <i class="fa-solid fa-shield-halved text-emerald-300 w-4 text-center"></i>
+        <div>
+          <div class="font-semibold text-stone-100">Backup &amp; Restore</div>
+          <div class="text-[10px] text-stone-400">Export or import JSON planner file</div>
+        </div>
+      </button>
+    </div>
   </header>
 
-  <main class="flex-1 max-w-7xl w-full mx-auto p-2 sm:p-4 md:p-6 pr-6 sm:pr-10 flex flex-col justify-center">
+  <main class="flex-1 max-w-7xl w-full mx-auto p-1.5 sm:p-4 md:p-6 lg:pr-10 flex flex-col justify-center">
 
     <!-- BINDER CONTAINER -->
-    <div class="relative bg-stone-900 p-2 sm:p-4 rounded-3xl paper-shadow border-4 border-stone-800 transition-all">
+    <div class="relative bg-stone-900 p-1.5 sm:p-4 rounded-2xl sm:rounded-3xl paper-shadow border-2 sm:border-4 border-stone-800 transition-all">
 
-      <!-- BIGGER MONTH TABS (STAGGERED ALONG RIGHT EDGE) -->
-      <div id="monthTabsBar" class="absolute -right-6 sm:-right-9 top-6 bottom-6 flex flex-col justify-between gap-1 z-20 pointer-events-auto">
+      <!-- MONTH TABS (Horizontal swipeable bar on mobile/tablet; vertical right-edge binder tabs on desktop) -->
+      <div id="monthTabsBar" class="flex lg:flex-col overflow-x-auto no-scrollbar gap-1.5 mb-2 lg:mb-0 lg:absolute lg:-right-9 lg:top-6 lg:bottom-6 lg:justify-between z-20 pointer-events-auto px-0.5 lg:px-0">
         <!-- Populated dynamically by JS (JUL to JUN) -->
       </div>
 
@@ -2086,23 +2183,36 @@
       document.getElementById('footerYearRef').innerText = `Ref: ${activeStartYear}-${activeStartYear + 1}-SCH`;
     }
 
+    function formatCompactSchoolYearLabel(startYear) {
+      const nextShort = String(startYear + 1).slice(-2);
+      if (window.innerWidth < 640) {
+        return `${String(startYear).slice(-2)}–${nextShort}`;
+      }
+      return `${startYear}–${nextShort}`;
+    }
+
     function renderSchoolYearDropdown() {
       const select = document.getElementById('schoolYearSelect');
+      if (!select) return;
       select.innerHTML = '';
       availableStartYears.forEach(y => {
         const opt = document.createElement('option');
         opt.value = y;
-        opt.innerText = `${y} - ${y + 1}`;
+        opt.innerText = formatCompactSchoolYearLabel(y);
         opt.className = 'bg-stone-800 text-amber-200';
         if (y === activeStartYear) opt.selected = true;
         select.appendChild(opt);
       });
       const addOpt = document.createElement('option');
       addOpt.value = 'ADD_NEXT';
-      addOpt.innerText = '+ Add Next School Year...';
+      addOpt.innerText = window.innerWidth < 640 ? '+ Next Yr' : '+ Add Next Year...';
       addOpt.className = 'bg-stone-800 text-emerald-300';
       select.appendChild(addOpt);
     }
+
+    window.addEventListener('resize', () => {
+      if (typeof renderSchoolYearDropdown === 'function') renderSchoolYearDropdown();
+    });
 
     function handleSchoolYearChange(val) {
       if (val === 'ADD_NEXT') {
@@ -2686,6 +2796,7 @@
     function renderMonthTabs() {
       const bar = document.getElementById('monthTabsBar');
       bar.innerHTML = '';
+      let activeTabEl = null;
 
       ACADEMIC_YEAR_MONTHS.forEach((m, idx) => {
         const isActive = idx === currentMonthIdx && currentView === 'planner';
@@ -2699,15 +2810,22 @@
           renderPlannerSpread();
         };
 
-        tab.className = `w-9 sm:w-12 py-2.5 text-[11px] sm:text-xs font-bold rounded-r-lg transition-all uppercase tracking-wide shadow-md border-r border-t border-b border-stone-400 flex items-center justify-center ${
+        tab.className = `shrink-0 px-3 py-1.5 lg:px-0 lg:w-12 lg:py-2.5 text-xs font-bold rounded-lg lg:rounded-l-none lg:rounded-r-lg transition-all uppercase tracking-wide shadow-md border border-stone-400 flex items-center justify-center ${
           isActive 
-            ? 'bg-amber-800 text-white font-serif translate-x-1.5 scale-105 shadow-lg ring-1 ring-amber-500/40' 
-            : 'bg-stone-300 hover:bg-stone-200 text-stone-800 hover:translate-x-0.5'
+            ? 'bg-amber-800 text-white font-serif lg:translate-x-1.5 scale-105 shadow-lg ring-1 ring-amber-500/40' 
+            : 'bg-stone-300 hover:bg-stone-200 text-stone-800 lg:hover:translate-x-0.5'
         }`;
         tab.innerText = m.short;
         tab.title = m.name;
+        if (isActive) activeTabEl = tab;
         bar.appendChild(tab);
       });
+
+      if (activeTabEl && window.innerWidth < 1024) {
+        requestAnimationFrame(() => {
+          activeTabEl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        });
+      }
     }
 
     // --- RENDER BOTH LEFT & RIGHT PAGES ---
@@ -2810,13 +2928,37 @@
 
         // Task, Scheduled Subtask, Coworker Shared & GCal Pills on Grid
         cellHtml += `<div class="space-y-0.5 overflow-hidden my-0.5">`;
-        const maxPills = holidayName ? 1 : 2;
+        const desktopMaxPills = holidayName ? 1 : 2;
+        const mobileMaxDots = holidayName ? 3 : 4;
         const combinedPills = [
           ...dayTasks.map(t => ({ kind: 'task', item: t })),
           ...dayCoworkerTasks.map(ct => ({ kind: 'coworker', item: ct })),
           ...dayGCal.map(ev => ({ kind: 'gcal', item: ev }))
         ];
-        combinedPills.slice(0, maxPills).forEach(entry => {
+
+        // Mobile Dots Row (up to 4 dots + overflow count)
+        cellHtml += `<div class="lg:hidden flex flex-wrap items-center gap-0.5">`;
+        combinedPills.slice(0, mobileMaxDots).forEach(entry => {
+          if (entry.kind === 'task') {
+            const t = entry.item;
+            const pastelColor = getPastelRoleBg(t.role);
+            const taskTimeStr = t.startTime ? `${formatTime12h(t.startTime)} ` : '';
+            cellHtml += `<span class="cal-pill-dot w-2 h-2 rounded-full ${pastelColor} border border-stone-400/60 ${t.isCompleted ? 'opacity-40' : ''}" title="${escapeHtml(taskTimeStr + t.title)}"></span>`;
+          } else if (entry.kind === 'coworker') {
+            const ct = entry.item;
+            cellHtml += `<span class="cal-pill-dot w-2 h-2 rounded-full bg-indigo-500 ${ct.isCompleted ? 'opacity-40' : ''}" title="${escapeHtml(ct.title)}"></span>`;
+          } else {
+            const ev = entry.item;
+            cellHtml += `<span class="cal-pill-dot w-2 h-2 rounded-full bg-sky-500" title="Google Calendar: ${escapeHtml(ev.title)}"></span>`;
+          }
+        });
+        if (combinedPills.length > mobileMaxDots) {
+          cellHtml += `<span class="text-[8px] font-bold text-stone-500 leading-none">+${combinedPills.length - mobileMaxDots}</span>`;
+        }
+        cellHtml += `</div>`;
+
+        // Desktop Text Pills (up to 2 pills + desktop overflow)
+        combinedPills.slice(0, desktopMaxPills).forEach(entry => {
           if (entry.kind === 'task') {
             const t = entry.item;
             const pastelColor = getPastelRoleBg(t.role);
@@ -2830,7 +2972,7 @@
             const parentHint = t.isSubtaskOccurrence ? ` [Subtask of ${t.parentTaskTitle}]` : '';
             const personTitle = t.person ? ` (${t.person})` : '';
             cellHtml += `
-              <div title="${escapeHtml(taskTimeStr + t.title + parentHint + personTitle)}" class="text-[9px] px-1 py-0.5 rounded ${pastelColor} ${t.isSubtaskOccurrence ? 'border-dashed' : ''} font-sans truncate ${t.isCompleted ? 'line-through opacity-55' : ''}">
+              <div title="${escapeHtml(taskTimeStr + t.title + parentHint + personTitle)}" class="cal-pill-text text-[9px] px-1 py-0.5 rounded ${pastelColor} ${t.isSubtaskOccurrence ? 'border-dashed' : ''} font-sans truncate ${t.isCompleted ? 'line-through opacity-55' : ''}">
                 ${prefixIcon}${taskTimeStr ? `<span class="font-bold">${escapeHtml(taskTimeStr)}</span>` : ''}${escapeHtml(t.title)}
               </div>
             `;
@@ -2838,7 +2980,7 @@
             const ct = entry.item;
             const timeLabel = ct.startTime ? `${formatTime12h(ct.startTime)} ` : '';
             cellHtml += `
-              <div title="[Read-Only Shared by ${escapeHtml(ct.coworkerOwner)}] ${escapeHtml(timeLabel + ct.title)}" class="text-[9px] px-1 py-0.5 rounded bg-indigo-100 text-indigo-950 border border-dashed border-indigo-400 font-sans truncate ${ct.isCompleted ? 'line-through opacity-60' : ''}">
+              <div title="[Read-Only Shared by ${escapeHtml(ct.coworkerOwner)}] ${escapeHtml(timeLabel + ct.title)}" class="cal-pill-text text-[9px] px-1 py-0.5 rounded bg-indigo-100 text-indigo-950 border border-dashed border-indigo-400 font-sans truncate ${ct.isCompleted ? 'line-through opacity-60' : ''}">
                 <i class="fa-solid fa-lock text-[7px] mr-0.5 text-indigo-700"></i>${escapeHtml(timeLabel + ct.title)}
               </div>
             `;
@@ -2846,14 +2988,14 @@
             const ev = entry.item;
             const timeLabel = ev.startTime ? `${ev.startTime} ` : '';
             cellHtml += `
-              <div title="Google Calendar: ${escapeHtml(timeLabel + ev.title)}" class="text-[9px] px-1 py-0.5 rounded bg-sky-100 text-sky-950 border border-sky-300 font-sans truncate">
+              <div title="Google Calendar: ${escapeHtml(timeLabel + ev.title)}" class="cal-pill-text text-[9px] px-1 py-0.5 rounded bg-sky-100 text-sky-950 border border-sky-300 font-sans truncate">
                 <i class="fa-brands fa-google text-[7px] mr-0.5 text-sky-700"></i>${escapeHtml(timeLabel + ev.title)}
               </div>
             `;
           }
         });
-        if (combinedPills.length > maxPills) {
-          cellHtml += `<div class="text-[8px] text-stone-500 font-bold pl-0.5">+${combinedPills.length - maxPills} more</div>`;
+        if (combinedPills.length > desktopMaxPills) {
+          cellHtml += `<div class="hidden lg:block text-[8px] text-stone-500 font-bold pl-0.5">+${combinedPills.length - desktopMaxPills} more</div>`;
         }
         cellHtml += `</div>`;
 
@@ -5091,8 +5233,8 @@
       const btnOverview = document.getElementById('btn-view-overview');
       const btnBoss = document.getElementById('btn-view-boss');
 
-      const inactiveClass = 'px-3 py-1.5 text-xs font-medium text-stone-300 hover:text-white hover:bg-stone-700 rounded-lg transition-all';
-      const activeClass = 'px-3 py-1.5 text-xs font-medium rounded-lg transition-all bg-amber-600 text-white shadow';
+      const inactiveClass = 'px-2.5 py-1.5 text-xs font-medium text-stone-300 hover:text-white hover:bg-stone-700 rounded-lg transition-all flex items-center gap-1 shrink-0';
+      const activeClass = 'px-2.5 py-1.5 text-xs font-medium rounded-lg transition-all bg-amber-600 text-white shadow flex items-center gap-1 shrink-0';
 
       btnPlanner.className = inactiveClass;
       btnOverview.className = inactiveClass;
@@ -5549,6 +5691,11 @@
       const toggleWrapper = document.getElementById('toggleShowGCalWrapper');
       const statusTxt = document.getElementById('gcalLastSyncStatus');
 
+      document.querySelectorAll('.sync-status-dot-mirror').forEach(d => {
+        d.className = connected
+          ? 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0 sync-status-dot-mirror'
+          : (pulledGCalEvents.length > 0 ? 'w-2 h-2 rounded-full bg-sky-400 shrink-0 sync-status-dot-mirror' : 'w-2 h-2 rounded-full bg-stone-400 shrink-0 sync-status-dot-mirror');
+      });
       if (connected) {
         navDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
         navLabel.innerText = 'Google Live';
@@ -7214,8 +7361,8 @@
     btn.type = 'button';
     btn.onclick = window.toggleHideCompletedGlobal;
     btn.title = 'Hide or show completed parent tasks across all views';
-    btn.className = 'px-3 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-stone-200 border border-stone-600 rounded-lg transition-all flex items-center gap-1.5';
-    btn.innerHTML = `<i id="iconHideCompletedGlobal" class="fa-regular fa-eye text-xs text-amber-300"></i><span id="labelHideCompletedGlobal">Hide Completed</span>`;
+    btn.className = 'px-2.5 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-stone-200 border border-stone-600 rounded-lg transition-all flex items-center gap-1 shrink-0 whitespace-nowrap';
+    btn.innerHTML = `<i id="iconHideCompletedGlobal" class="fa-regular fa-eye text-xs text-amber-300"></i><span id="labelHideCompletedGlobal">Hide Done</span>`;
     bossBtn.insertAdjacentElement('afterend', btn);
     updateHideCompletedButtonUI();
   }
@@ -7226,13 +7373,13 @@
     const label = document.getElementById('labelHideCompletedGlobal');
     if (!btn || !icon || !label) return;
     if (hideCompletedGlobal) {
-      btn.className = 'px-3 py-1.5 text-xs font-medium bg-amber-700 hover:bg-amber-600 text-white border border-amber-500 rounded-lg transition-all flex items-center gap-1.5 shadow';
+      btn.className = 'px-2.5 py-1.5 text-xs font-medium bg-amber-700 hover:bg-amber-600 text-white border border-amber-500 rounded-lg transition-all flex items-center gap-1 shrink-0 whitespace-nowrap shadow';
       icon.className = 'fa-regular fa-eye-slash text-xs text-amber-200';
-      label.textContent = 'Completed Hidden';
+      label.textContent = 'Done Hidden';
     } else {
-      btn.className = 'px-3 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-stone-200 border border-stone-600 rounded-lg transition-all flex items-center gap-1.5';
+      btn.className = 'px-2.5 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-stone-200 border border-stone-600 rounded-lg transition-all flex items-center gap-1 shrink-0 whitespace-nowrap';
       icon.className = 'fa-regular fa-eye text-xs text-amber-300';
-      label.textContent = 'Hide Completed';
+      label.textContent = 'Hide Done';
     }
   }
 
@@ -7254,8 +7401,8 @@
       mBtn.id = 'btn-view-monthly';
       mBtn.type = 'button';
       mBtn.onclick = () => switchBinderView('monthly');
-      mBtn.className = 'px-3 py-1.5 text-xs font-medium text-stone-300 hover:text-white hover:bg-stone-700 rounded-lg transition-all';
-      mBtn.innerHTML = '<i class="fa-solid fa-calendar-week mr-1"></i> Monthly View';
+      mBtn.className = 'px-2.5 py-1.5 text-xs font-medium text-stone-300 hover:text-white hover:bg-stone-700 rounded-lg transition-all flex items-center gap-1 shrink-0 whitespace-nowrap';
+      mBtn.innerHTML = '<i class="fa-solid fa-calendar-week"></i> <span>Monthly</span>';
       plannerBtn.insertAdjacentElement('afterend', mBtn);
     }
 
@@ -7325,17 +7472,21 @@
     const spanTxt = (t.endDate && t.endDate > t.date)
       ? `${formatShortDisplayDate(t.date)} → ${formatShortDisplayDate(t.endDate)}`
       : formatShortDisplayDate(t.occurrenceDate);
-    const parentDone = isShared ? !!t.completed : (getEffectiveTaskStatus(t) === 'Completed' || !!t.completed);
+    const parentDone = isShared
+      ? !!t.isCompleted
+      : (typeof t.isCompleted === 'boolean' ? t.isCompleted : (getEffectiveTaskStatus(t, t.occurrenceDate) === 'Completed' || !!t.completed));
+    const safeTaskId = escapeHtml(String(t.id));
+    const safeOccDate = escapeHtml(String(t.occurrenceDate || t.date || ''));
 
     return `
       <div class="flex items-start justify-between gap-2 p-2 rounded-lg ${isShared ? 'bg-indigo-50/60 border-indigo-200' : 'bg-stone-50 hover:bg-amber-50/70 border-stone-200/80'} border text-xs">
-        <label class="flex items-start gap-2 ${isShared ? 'cursor-default' : 'cursor-pointer'} flex-1 min-w-0">
+        <div class="flex items-start gap-2.5 flex-1 min-w-0">
           ${isShared
             ? `<i class="fa-solid fa-lock text-indigo-700 text-[10px] mt-1 shrink-0" title="Read-Only Shared Task"></i>`
-            : `<input type="checkbox" ${parentDone ? 'checked' : ''} onchange="toggleTaskOccurrence('${t.id}', '${t.occurrenceDate}'); renderMonthlyView();" class="mt-0.5 rounded text-amber-800">`
+            : `<button type="button" role="checkbox" aria-checked="${parentDone ? 'true' : 'false'}" aria-label="Toggle ${escapeHtml(t.title)}" onclick="event.stopPropagation(); toggleTaskOccurrence('${safeTaskId}', '${safeOccDate}'); renderMonthlyView();" class="mt-0.5 w-5 h-5 sm:w-4 sm:h-4 rounded border flex items-center justify-center shrink-0 touch-manipulation transition-colors ${parentDone ? 'bg-amber-800 border-amber-800 text-white' : 'bg-white border-stone-400 hover:border-amber-700'}">${parentDone ? '<i class="fa-solid fa-check text-[10px]"></i>' : ''}</button>`
           }
-          <div class="min-w-0 flex-1">
-            <div class="font-medium text-stone-800 truncate ${parentDone ? 'line-through opacity-55' : ''}" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</div>
+          <div class="min-w-0 flex-1 ${isShared ? '' : 'cursor-pointer'}" ${isShared ? '' : `onclick="toggleTaskOccurrence('${safeTaskId}', '${safeOccDate}'); renderMonthlyView();"`}>
+            <div class="font-medium text-stone-800 break-words leading-snug ${parentDone ? 'line-through opacity-55' : ''}" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</div>
             <div class="flex flex-wrap items-center gap-1 mt-1">
               ${isShared ? `<span class="text-[10px] font-bold px-1.5 py-0.2 rounded bg-indigo-100 text-indigo-950 border border-indigo-300"><i class="fa-solid fa-user-shield text-[8px] mr-0.5"></i>${escapeHtml(t.coworkerOwner)}</span>` : ''}
               ${!isShared && t.shareLive ? `<span class="text-[10px] font-semibold px-1.5 py-0.2 rounded bg-indigo-100 text-indigo-900 border border-indigo-200">Shared Live</span>` : ''}
@@ -7345,10 +7496,10 @@
               <span class="text-[10px] text-stone-500 font-mono">${escapeHtml(spanTxt)}</span>
             </div>
           </div>
-        </label>
+        </div>
         ${!isShared ? `
-          <button type="button" onclick="openEditTaskModal('${t.id}')" class="edit-only-control text-stone-400 hover:text-stone-800 p-1" title="Edit Task">
-            <i class="fa-solid fa-pen text-[10px]"></i>
+          <button type="button" onclick="event.stopPropagation(); openEditTaskModal('${safeTaskId}')" class="edit-only-control text-stone-400 hover:text-stone-800 p-1.5 -mr-1 shrink-0 touch-manipulation" title="Edit Task">
+            <i class="fa-solid fa-pen text-[11px]"></i>
           </button>
         ` : ''}
       </div>
@@ -7597,8 +7748,8 @@
       if (selectedPerson !== 'ALL') occs = occs.filter(t => (t.person || '') === selectedPerson);
 
       const isParentDone = (t) => t.isCoworkerShared
-        ? !!t.completed
-        : (getEffectiveTaskStatus(t) === 'Completed' || !!t.completed);
+        ? !!t.isCompleted
+        : (typeof t.isCompleted === 'boolean' ? t.isCompleted : (getEffectiveTaskStatus(t, t.occurrenceDate) === 'Completed' || !!t.completed));
 
       const totalCount = occs.length;
       const doneCount = occs.filter(isParentDone).length;
@@ -7699,16 +7850,18 @@
       document.getElementById('bossBinderSpread')?.classList.add('hidden');
       monthlySpread?.classList.remove('hidden');
 
+      const inactiveTabCls = 'px-2.5 py-1.5 text-xs font-medium text-stone-300 hover:text-white hover:bg-stone-700 rounded-lg transition-all flex items-center gap-1 shrink-0';
+      const activeTabCls = 'px-2.5 py-1.5 text-xs font-medium rounded-lg transition-all bg-amber-600 text-white shadow flex items-center gap-1 shrink-0';
       ['btn-view-planner', 'btn-view-overview', 'btn-view-boss'].forEach(id => {
         const b = document.getElementById(id);
-        if (b) b.className = 'px-3 py-1.5 text-xs font-medium text-stone-300 hover:text-white hover:bg-stone-700 rounded-lg transition-all';
+        if (b) b.className = inactiveTabCls;
       });
-      if (btnMonthly) btnMonthly.className = 'px-3 py-1.5 text-xs font-medium rounded-lg transition-all bg-amber-600 text-white shadow';
+      if (btnMonthly) btnMonthly.className = activeTabCls;
       renderMonthlyView();
       return;
     }
     monthlySpread?.classList.add('hidden');
-    if (btnMonthly) btnMonthly.className = 'px-3 py-1.5 text-xs font-medium text-stone-300 hover:text-white hover:bg-stone-700 rounded-lg transition-all';
+    if (btnMonthly) btnMonthly.className = 'px-2.5 py-1.5 text-xs font-medium text-stone-300 hover:text-white hover:bg-stone-700 rounded-lg transition-all flex items-center gap-1 shrink-0';
     if (typeof origSwitchBinderView === 'function') origSwitchBinderView(view);
   };
 
@@ -8235,6 +8388,48 @@
   });
 })();
 </script>
+
+  <script>
+    function toggleSetupDropdown(e) {
+      if (e) e.stopPropagation();
+      const menu = document.getElementById('setupDropdownMenu');
+      const backdrop = document.getElementById('setupDropdownBackdrop');
+      if (!menu) return;
+      const isHidden = menu.classList.toggle('hidden');
+      if (backdrop) {
+        if (isHidden) backdrop.classList.add('hidden');
+        else backdrop.classList.remove('hidden');
+      }
+    }
+    function closeSetupDropdown() {
+      const menu = document.getElementById('setupDropdownMenu');
+      const backdrop = document.getElementById('setupDropdownBackdrop');
+      if (menu) menu.classList.add('hidden');
+      if (backdrop) backdrop.classList.add('hidden');
+    }
+
+    // Close modals when tapping outside their inner dialog card on mobile/desktop
+    ['backupModal', 'syncGuideModal', 'taskModal', 'rolesModal', 'holidayModal', 'yearPhasesModal', 'gcalEventEditModal'].forEach(function(modalId) {
+      const modalEl = document.getElementById(modalId);
+      if (modalEl) {
+        modalEl.addEventListener('click', function(e) {
+          if (e.target === modalEl) {
+            modalEl.classList.add('hidden');
+          }
+        });
+      }
+    });
+
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') {
+        closeSetupDropdown();
+        ['backupModal', 'syncGuideModal', 'taskModal', 'rolesModal', 'holidayModal', 'yearPhasesModal', 'gcalEventEditModal'].forEach(function(modalId) {
+          const el = document.getElementById(modalId);
+          if (el) el.classList.add('hidden');
+        });
+      }
+    });
+  </script>
 </body>
 
 </html>
