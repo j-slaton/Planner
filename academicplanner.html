@@ -162,22 +162,24 @@
     <div class="max-w-7xl mx-auto px-3 sm:px-4 py-2 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
       
       <!-- Row 1 (Mobile/Tablet) / Left Group (Desktop): Logo, Title, Compact Year Dropdown & Setup/Sync -->
-      <div class="flex items-center justify-between gap-2 min-w-0 lg:shrink-0">
-        <div class="flex items-center space-x-2 min-w-0">
+      <div class="flex items-center justify-between gap-2 min-w-0 lg:shrink-0 lg:max-w-[310px] xl:max-w-[350px]">
+        <div class="flex items-center space-x-2 min-w-0 flex-1">
           <div class="w-8 h-8 rounded-lg bg-amber-600 text-stone-100 flex items-center justify-center font-serif text-lg font-bold shadow-inner shrink-0">
             <i class="fa-solid fa-book-open"></i>
           </div>
-          <div class="min-w-0">
-            <h1 class="font-serif text-base sm:text-lg font-semibold tracking-wide flex items-center gap-2">
-              <span class="truncate">Academic Planner</span>
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-2 min-w-0">
+              <h1 class="font-serif text-base sm:text-lg font-semibold tracking-wide truncate min-w-0">
+                Academic Planner
+              </h1>
               <!-- Compact Multi-Year Selector (26–27 on mobile, 2026–27 on desktop) -->
               <div class="inline-flex items-center bg-stone-700 border border-stone-600 rounded px-1.5 py-0.5 shrink-0">
-                <select id="schoolYearSelect" onchange="handleSchoolYearChange(this.value)" class="bg-transparent text-xs font-sans font-semibold text-amber-200 focus:outline-none cursor-pointer">
+                <select id="schoolYearSelect" onchange="handleSchoolYearChange(this.value)" class="w-[54px] sm:w-[72px] bg-transparent text-xs font-sans font-semibold text-amber-200 focus:outline-none cursor-pointer">
                   <!-- Populated dynamically -->
                 </select>
               </div>
-            </h1>
-            <p class="hidden 2xl:block text-[11px] text-stone-400">Work-Week Binder &amp; Tracker</p>
+            </div>
+            <p class="hidden 2xl:block text-[11px] text-stone-400 truncate">Work-Week Binder &amp; Tracker</p>
           </div>
         </div>
 
@@ -218,11 +220,11 @@
 
         <!-- Desktop "Setup & Sync" Trigger Button -->
         <div class="edit-only-control shrink-0" id="setupMenuWrapper">
-          <button type="button" onclick="toggleSetupDropdown(event)" id="navGCalSyncBtn" class="hidden lg:flex px-2.5 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-amber-200 border border-stone-600 rounded-lg transition-all items-center gap-1.5 shadow-sm shrink-0" title="Setup, Backup & Google Cloud Sync">
+          <button type="button" onclick="toggleSetupDropdown(event)" id="navGCalSyncBtn" class="hidden lg:flex px-2.5 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-amber-200 border border-stone-600 rounded-lg transition-all items-center gap-1.5 shadow-sm shrink-0 whitespace-nowrap" title="Setup, Backup & Google Cloud Sync">
             <span id="navGCalStatusDot" class="w-2 h-2 rounded-full bg-stone-400 shrink-0"></span>
             <i class="fa-solid fa-gear text-xs text-amber-300"></i>
             <span>Setup &amp; Sync</span>
-            <span id="navDriveSyncPill" class="hidden 2xl:inline-flex items-center px-1.5 py-0.2 rounded bg-emerald-900/90 text-emerald-200 border border-emerald-600 text-[10px] font-semibold">Drive Synced</span>
+            <span id="navDriveSyncPill" class="hidden items-center px-1.5 py-0.5 rounded bg-emerald-900/90 text-emerald-200 border border-emerald-600 text-[10px] font-semibold leading-none">Synced</span>
             <i class="fa-solid fa-chevron-down text-[10px] text-stone-400 ml-0.5"></i>
           </button>
         </div>
@@ -5792,7 +5794,7 @@
       const dropdownDriveStatus = document.getElementById('dropdownDriveSyncStatus');
       if (gcalSyncConfig.driveLastSyncedAt) {
         if (navDrivePill) {
-          navDrivePill.classList.remove('hidden');
+          navDrivePill.classList.add('2xl:inline-flex');
           navDrivePill.title = `Last auto-saved to Google Drive: ${gcalSyncConfig.driveLastSyncedAt}`;
         }
         if (driveBadge) driveBadge.innerText = `Synced ${gcalSyncConfig.driveLastSyncedAt}`;
