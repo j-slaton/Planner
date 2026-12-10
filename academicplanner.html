@@ -6677,13 +6677,23 @@
               a.self || (activeCalEmail !== 'primary' && (a.email || '').toLowerCase() === activeCalEmail)
             );
             const isOrganizerSelf = !!(ev.organizer?.self || (activeCalEmail !== 'primary' && (ev.organizer?.email || '').toLowerCase() === activeCalEmail));
-            const isInvite = (attendees.length > 0 || !!selfAttendee) && !isOrganizerSelf;
+            const isInvite = !isOrganizerSelf && (attendees.length > 0 || !!selfAttendee || !!(ev.organizer && ev.organizer.email));
             const responseStatus = selfAttendee?.responseStatus || '';
             const organizerLabel = ev.organizer?.displayName || ev.organizer?.email || '';
 
+            const rawSummary = (ev.summary || '').trim();
+            const isFreeBusyOnly = !rawSummary && ev.visibility === 'private';
+            const cleanDescLine = ev.description
+              ? ev.description.replace(/<[^>]*>/g, '').trim().split('\n')[0].slice(0, 60)
+              : '';
+            const fallbackTitle = rawSummary
+              || cleanDescLine
+              || (organizerLabel ? `Invite from ${organizerLabel}` : '')
+              || (isFreeBusyOnly ? '(Private / Free-Busy Only — Check Calendar Permissions)' : '(Untitled Calendar Event)');
+
             externalEvents.push({
               id: ev.id,
-              title: ev.summary || '(Busy / Untitled Event)',
+              title: fallbackTitle,
               date: dateStr,
               startTime: startTimeStr,
               endTime: endTimeStr,
