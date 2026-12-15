@@ -1225,6 +1225,32 @@
               </button>
             </div>
           </div>
+            <!-- Pull Scope & Specific Months Selector -->
+          <div class="bg-white p-2.5 rounded-lg border border-sky-200 space-y-2">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <label for="gcalPullScopeSelect" class="text-[11px] font-bold text-stone-800">
+                <i class="fa-solid fa-calendar-check text-sky-700 mr-1"></i> Calendar Pull Range
+              </label>
+              <select id="gcalPullScopeSelect" onchange="handleGCalPullScopeChange(this.value)" class="p-1.5 bg-stone-50 border border-stone-300 rounded-lg text-[11px] font-semibold text-stone-800 focus:outline-none">
+                <option value="ACTIVE_MONTH">Current Active Month Only</option>
+                <option value="SELECTED_MONTHS">Specific Selected Months...</option>
+                <option value="FULL_YEAR" selected>Full Academic Year (Month-by-Month)</option>
+              </select>
+            </div>
+            <div id="gcalSpecificMonthsBox" class="hidden pt-1.5 border-t border-stone-200 space-y-1.5">
+              <div class="flex items-center justify-between text-[10px] text-stone-600">
+                <span class="font-semibold">Select months to pull:</span>
+                <div class="space-x-2">
+                  <button type="button" onclick="toggleAllGCalPullMonths(true)" class="text-sky-800 hover:underline font-semibold">Select All</button>
+                  <button type="button" onclick="toggleAllGCalPullMonths(false)" class="text-stone-500 hover:underline">Clear</button>
+                </div>
+              </div>
+              <div id="gcalSpecificMonthsCheckboxes" class="grid grid-cols-3 sm:grid-cols-4 gap-1.5 text-[11px]"></div>
+            </div>
+            <p class="text-[10px] text-stone-500">
+              <i class="fa-solid fa-rotate text-emerald-700 mr-1"></i> Auto-sync keeps <strong>last month through +3 months</strong> updated automatically on connect, tab switch, and every 5 minutes.
+            </p>
+          </div>
 
           <!-- Google Drive Automatic Cross-Device Backup Box -->
           <div class="bg-emerald-50/90 p-2.5 rounded-lg border border-emerald-300 space-y-2">
@@ -1703,7 +1729,9 @@
       driveAutoSync: true,
       driveFileId: '',
       driveLastSyncedAt: '',
-      lastSyncedAt: ''
+      lastSyncedAt: '',
+      pullScope: 'FULL_YEAR',
+      selectedMonths: []
     };
 
     // Live Coworker & Boss Read-Only Shared Feed State
@@ -5831,7 +5859,8 @@
       const dropdownDriveStatus = document.getElementById('dropdownDriveSyncStatus');
       if (gcalSyncConfig.driveLastSyncedAt) {
         if (navDrivePill) {
-          navDrivePill.classList.add('2xl:inline-flex');
+          navDrivePill.classList.remove('hidden');
+          navDrivePill.classList.add('inline-flex');
           navDrivePill.title = `Last auto-saved to Google Drive: ${gcalSyncConfig.driveLastSyncedAt}`;
         }
         if (driveBadge) driveBadge.innerText = `Synced ${gcalSyncConfig.driveLastSyncedAt}`;
@@ -5839,10 +5868,11 @@
           dropdownDriveStatus.classList.remove('hidden');
           dropdownDriveStatus.innerText = `Drive Synced • ${gcalSyncConfig.driveLastSyncedAt}`;
         }
-        if (!connected && navDot) {
+       if (!connected && navDot) {
           navDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0';
         }
       }
+      if (typeof renderGCalPullScopeControls === 'function') renderGCalPullScopeControls();
     }
 
     // ==================== LIVE COWORKER & BOSS READ-ONLY SHARING ENGINE ====================
@@ -6222,6 +6252,7 @@
 
       await fetchSingleCoworkerFeed(fileId, true);
       startCoworkerLiveAutoSyncLoop();
+      startGCalRollingAutoSyncLoop();
     }
 
     function unsubscribeCoworkerFeed(fileId) {
@@ -6582,6 +6613,7 @@
             await refreshAllSubscribedCoworkerFeeds(false);
           }
           startCoworkerLiveAutoSyncLoop();
+          startGCalRollingAutoSyncLoop();
         }
       });
 
@@ -6628,18 +6660,192 @@
       }
     }
 
-    async function pullGoogleCalendarEvents(showAlert) {
-      if (!hasValidGCalToken()) {
-        if (showAlert) connectGoogleCalendar();
-        return;
+    let gcalRollingAutoSyncTimer = null;
+    let isGCalPullInProgress = false;
+
+    function getRollingWindowMonths() {
+      const now = new Date();
+      const months = [];
+      for (let offset = -1; offset <= 3; offset++) {
+        const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+        const y = d.getFullYear();
+        const m = d.getMonth() + 1;
+        const mStr = String(m).padStart(2, '0');
+        const days = new Date(y, m, 0).getDate();
+        months.push({
+          key: `${y}-${mStr}`,
+          name: d.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }),
+          days
+        });
+      }
+      return months;
+    }
+
+    function renderGCalPullScopeControls() {
+      const sel = document.getElementById('gcalPullScopeSelect');
+      const box = document.getElementById('gcalSpecificMonthsBox');
+      const grid = document.getElementById('gcalSpecificMonthsCheckboxes');
+      if (!sel || !box || !grid) return;
+
+      const scope = gcalSyncConfig.pullScope || 'FULL_YEAR';
+      sel.value = scope;
+      box.classList.toggle('hidden', scope !== 'SELECTED_MONTHS');
+
+      const selectedSet = new Set(Array.isArray(gcalSyncConfig.selectedMonths) ? gcalSyncConfig.selectedMonths : []);
+      if (selectedSet.size === 0 && ACADEMIC_YEAR_MONTHS[currentMonthIdx]) {
+        selectedSet.add(ACADEMIC_YEAR_MONTHS[currentMonthIdx].key);
+        gcalSyncConfig.selectedMonths = Array.from(selectedSet);
       }
 
-      const calId = encodeURIComponent(gcalSyncConfig.calendarId || 'primary');
-      const timeMin = `${activeStartYear}-07-01T00:00:00Z`;
-      const timeMax = `${activeStartYear + 1}-06-30T23:59:59Z`;
+      grid.innerHTML = ACADEMIC_YEAR_MONTHS.map(m => `
+        <label class="inline-flex items-center gap-1.5 bg-stone-50 hover:bg-sky-50 border border-stone-200 rounded px-2 py-1 cursor-pointer">
+          <input type="checkbox" value="${m.key}" ${selectedSet.has(m.key) ? 'checked' : ''} onchange="handleGCalSpecificMonthToggle('${m.key}', this.checked)" class="rounded text-sky-700">
+          <span class="font-medium text-stone-800">${m.short} ${m.key.slice(2, 4)}</span>
+        </label>
+      `).join('');
+    }
 
-      try {
-        const url = `https://www.googleapis.com/calendar/v3/calendars/${calId}/events?singleEvents=true&orderBy=startTime&maxResults=500&timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}`;
+    function handleGCalPullScopeChange(newScope) {
+      gcalSyncConfig.pullScope = newScope;
+      localStorage.setItem('paper_planner_gcal_cfg_v4', JSON.stringify(gcalSyncConfig));
+      renderGCalPullScopeControls();
+    }
+
+    function handleGCalSpecificMonthToggle(monthKey, isChecked) {
+      const set = new Set(Array.isArray(gcalSyncConfig.selectedMonths) ? gcalSyncConfig.selectedMonths : []);
+      if (isChecked) set.add(monthKey);
+      else set.delete(monthKey);
+      gcalSyncConfig.selectedMonths = Array.from(set);
+      localStorage.setItem('paper_planner_gcal_cfg_v4', JSON.stringify(gcalSyncConfig));
+    }
+
+    function toggleAllGCalPullMonths(selectAll) {
+      gcalSyncConfig.selectedMonths = selectAll ? ACADEMIC_YEAR_MONTHS.map(m => m.key) : [];
+      localStorage.setItem('paper_planner_gcal_cfg_v4', JSON.stringify(gcalSyncConfig));
+      renderGCalPullScopeControls();
+    }
+
+    function startGCalRollingAutoSyncLoop() {
+      if (gcalRollingAutoSyncTimer) clearInterval(gcalRollingAutoSyncTimer);
+      gcalRollingAutoSyncTimer = setInterval(() => {
+        if (!document.hidden && hasValidGCalToken()) {
+          pullGoogleCalendarEvents(false, 'ROLLING_WINDOW');
+        }
+      }, 5 * 60 * 1000);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && hasValidGCalToken()) {
+        pullGoogleCalendarEvents(false, 'ROLLING_WINDOW');
+      }
+    });
+
+    function mapRawGCalItemToPlannerEvent(ev) {
+      if (!ev || ev.status === 'cancelled') return [];
+      const privateProps = ev.extendedProperties?.private || {};
+      if (privateProps.source === 'AcademicPaperPlanner') return [];
+
+      let startDateStr = '';
+      let endDateStr = '';
+      let startTimeStr = '';
+      let endTimeStr = '';
+
+      if (ev.start?.date) {
+        // All-day event (ev.end.date is exclusive in Google Calendar)
+        startDateStr = ev.start.date;
+        if (ev.end?.date) {
+          const exclEnd = parseLocalDate(ev.end.date);
+          exclEnd.setDate(exclEnd.getDate() - 1);
+          const inclEndStr = formatDateISO(exclEnd);
+          endDateStr = inclEndStr >= startDateStr ? inclEndStr : startDateStr;
+        } else {
+          endDateStr = startDateStr;
+        }
+      } else if (ev.start?.dateTime) {
+        const dt = new Date(ev.start.dateTime);
+        startDateStr = formatDateISO(dt);
+        startTimeStr = dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        if (ev.end?.dateTime) {
+          const endDt = new Date(ev.end.dateTime);
+          // If it ends at exact midnight (00:00:00), treat the previous day as the final day
+          const adjustedEndDt = (endDt.getHours() === 0 && endDt.getMinutes() === 0 && endDt.getSeconds() === 0 && endDt > dt)
+            ? new Date(endDt.getTime() - 1000)
+            : endDt;
+          endDateStr = formatDateISO(adjustedEndDt);
+          endTimeStr = endDt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+        } else {
+          endDateStr = startDateStr;
+        }
+      }
+      if (!startDateStr) return [];
+
+      const attendees = Array.isArray(ev.attendees) ? ev.attendees : [];
+      const activeCalEmail = (gcalSyncConfig.calendarId || '').toLowerCase();
+      const selfAttendee = attendees.find(a =>
+        a.self || (activeCalEmail !== 'primary' && (a.email || '').toLowerCase() === activeCalEmail)
+      );
+      const isOrganizerSelf = !!(ev.organizer?.self || (activeCalEmail !== 'primary' && (ev.organizer?.email || '').toLowerCase() === activeCalEmail));
+      const isInvite = !isOrganizerSelf && (attendees.length > 0 || !!selfAttendee || !!(ev.organizer && ev.organizer.email));
+      const responseStatus = selfAttendee?.responseStatus || '';
+      const organizerLabel = ev.organizer?.displayName || ev.organizer?.email || '';
+
+      const rawSummary = (ev.summary || '').trim();
+      const isFreeBusyOnly = !rawSummary && ev.visibility === 'private';
+      const cleanDescLine = ev.description
+        ? ev.description.replace(/<[^>]*>/g, '').trim().split('\n')[0].slice(0, 60)
+        : '';
+      const fallbackTitle = rawSummary
+        || cleanDescLine
+        || (organizerLabel ? `Invite from ${organizerLabel}` : '')
+        || (isFreeBusyOnly ? '(Private / Free-Busy Only — Check Calendar Permissions)' : '(Untitled Calendar Event)');
+
+      // Expand into one entry per calendar day so multi-day events don't lose days across months
+      const results = [];
+      let cursor = parseLocalDate(startDateStr);
+      const last = parseLocalDate(endDateStr || startDateStr);
+      let safety = 0;
+
+      while (cursor <= last && safety < 366) {
+        safety++;
+        const dayIso = formatDateISO(cursor);
+        results.push({
+          id: ev.id,
+          title: fallbackTitle,
+          date: dayIso,
+          startTime: dayIso === startDateStr ? startTimeStr : '',
+          endTime: dayIso === endDateStr ? endTimeStr : '',
+          rawStartDateTime: ev.start?.dateTime || '',
+          rawEndDateTime: ev.end?.dateTime || '',
+          htmlLink: ev.htmlLink || '',
+          location: ev.location || '',
+          description: ev.description || '',
+          hangoutLink: ev.hangoutLink || '',
+          organizer: organizerLabel,
+          isInvite,
+          responseStatus,
+          colorId: ev.colorId || '',
+          attendees: attendees.map(a => a.email).filter(Boolean)
+        });
+        cursor.setDate(cursor.getDate() + 1);
+      }
+
+      return results;
+    }
+
+    async function fetchAllPaginatedGCalEventsForMonth(calId, monthObj) {
+      const firstDayStr = `${monthObj.key}-01`;
+      const lastDayStr = `${monthObj.key}-${String(monthObj.days).padStart(2, '0')}`;
+      const startOffset = getLocalTimezoneOffsetString(firstDayStr, '00:00');
+      const endOffset = getLocalTimezoneOffsetString(lastDayStr, '23:59');
+
+      const timeMin = `${firstDayStr}T00:00:00${startOffset}`;
+      const timeMax = `${lastDayStr}T23:59:59${endOffset}`;
+      const collected = [];
+      let pageToken = '';
+
+      do {
+        const pageParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
+        const url = `https://www.googleapis.com/calendar/v3/calendars/${calId}/events?singleEvents=true&orderBy=startTime&maxResults=2500&timeMin=${encodeURIComponent(timeMin)}&timeMax=${encodeURIComponent(timeMax)}${pageParam}`;
         const res = await fetch(url, {
           headers: { Authorization: `Bearer ${gcalAccessToken}` }
         });
@@ -6648,71 +6854,69 @@
           throw new Error(errJson.error?.message || `HTTP ${res.status}`);
         }
         const data = await res.json();
-        const items = data.items || [];
+        (data.items || []).forEach(rawEv => {
+        const mapped = mapRawGCalItemToPlannerEvent(rawEv);
+        if (Array.isArray(mapped) && mapped.length > 0) {
+        collected.push(...mapped);
+        }
+      });
+        pageToken = data.nextPageToken || '';
+      } while (pageToken);
 
-        const externalEvents = [];
-        items.forEach(ev => {
-          if (ev.status === 'cancelled') return;
-          const privateProps = ev.extendedProperties?.private || {};
-          if (privateProps.source === 'AcademicPaperPlanner') return;
+      return collected;
+    }
 
-          let dateStr = '';
-          let startTimeStr = '';
-          let endTimeStr = '';
-          if (ev.start?.date) {
-            dateStr = ev.start.date;
-          } else if (ev.start?.dateTime) {
-            const dt = new Date(ev.start.dateTime);
-            dateStr = formatDateISO(dt);
-            startTimeStr = dt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-            if (ev.end?.dateTime) {
-              const endDt = new Date(ev.end.dateTime);
-              endTimeStr = endDt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-            }
+    async function pullGoogleCalendarEvents(showAlert, overrideScope = '') {
+      if (!hasValidGCalToken()) {
+        if (showAlert) connectGoogleCalendar();
+        return;
+      }
+      if (isGCalPullInProgress) return;
+      isGCalPullInProgress = true;
+
+      const calId = encodeURIComponent(gcalSyncConfig.calendarId || 'primary');
+      const scope = overrideScope || gcalSyncConfig.pullScope || 'FULL_YEAR';
+      const statusTxt = document.getElementById('gcalLastSyncStatus');
+
+      let targetMonths = [];
+      if (scope === 'ROLLING_WINDOW') {
+        targetMonths = getRollingWindowMonths();
+      } else if (scope === 'ACTIVE_MONTH') {
+        targetMonths = ACADEMIC_YEAR_MONTHS[currentMonthIdx] ? [ACADEMIC_YEAR_MONTHS[currentMonthIdx]] : [];
+      } else if (scope === 'SELECTED_MONTHS') {
+        const selSet = new Set(Array.isArray(gcalSyncConfig.selectedMonths) ? gcalSyncConfig.selectedMonths : []);
+        targetMonths = ACADEMIC_YEAR_MONTHS.filter(m => selSet.has(m.key));
+        if (targetMonths.length === 0) {
+          isGCalPullInProgress = false;
+          if (showAlert) alert('Please check at least one month under "Specific Selected Months" before pulling.');
+          return;
+        }
+      } else {
+        targetMonths = [...ACADEMIC_YEAR_MONTHS];
+      }
+
+      try {
+        const fetchedEvents = [];
+        for (let i = 0; i < targetMonths.length; i++) {
+          const mObj = targetMonths[i];
+          if (statusTxt && showAlert) {
+            statusTxt.innerText = `Syncing ${mObj.name} (${i + 1}/${targetMonths.length})...`;
           }
-          if (dateStr) {
-            const attendees = Array.isArray(ev.attendees) ? ev.attendees : [];
-            const activeCalEmail = (gcalSyncConfig.calendarId || '').toLowerCase();
-            const selfAttendee = attendees.find(a =>
-              a.self || (activeCalEmail !== 'primary' && (a.email || '').toLowerCase() === activeCalEmail)
-            );
-            const isOrganizerSelf = !!(ev.organizer?.self || (activeCalEmail !== 'primary' && (ev.organizer?.email || '').toLowerCase() === activeCalEmail));
-            const isInvite = !isOrganizerSelf && (attendees.length > 0 || !!selfAttendee || !!(ev.organizer && ev.organizer.email));
-            const responseStatus = selfAttendee?.responseStatus || '';
-            const organizerLabel = ev.organizer?.displayName || ev.organizer?.email || '';
+          const monthEvents = await fetchAllPaginatedGCalEventsForMonth(calId, mObj);
+          fetchedEvents.push(...monthEvents);
+        }
 
-            const rawSummary = (ev.summary || '').trim();
-            const isFreeBusyOnly = !rawSummary && ev.visibility === 'private';
-            const cleanDescLine = ev.description
-              ? ev.description.replace(/<[^>]*>/g, '').trim().split('\n')[0].slice(0, 60)
-              : '';
-            const fallbackTitle = rawSummary
-              || cleanDescLine
-              || (organizerLabel ? `Invite from ${organizerLabel}` : '')
-              || (isFreeBusyOnly ? '(Private / Free-Busy Only — Check Calendar Permissions)' : '(Untitled Calendar Event)');
+        // Replace only the synced month keys so untouched/archived months remain preserved
+        const syncedMonthKeys = new Set(targetMonths.map(m => m.key));
+        const preservedEvents = pulledGCalEvents.filter(ev => !syncedMonthKeys.has((ev.date || '').slice(0, 7)));
 
-            externalEvents.push({
-              id: ev.id,
-              title: fallbackTitle,
-              date: dateStr,
-              startTime: startTimeStr,
-              endTime: endTimeStr,
-              rawStartDateTime: ev.start?.dateTime || '',
-              rawEndDateTime: ev.end?.dateTime || '',
-              htmlLink: ev.htmlLink || '',
-              location: ev.location || '',
-              description: ev.description || '',
-              hangoutLink: ev.hangoutLink || '',
-              organizer: organizerLabel,
-              isInvite,
-              responseStatus,
-              colorId: ev.colorId || '',
-              attendees: attendees.map(a => a.email).filter(Boolean)
-            });
-          }
+        // Deduplicate multi-day events spanning month boundaries
+        const mergedMap = new Map();
+        [...preservedEvents, ...fetchedEvents].forEach(ev => {
+          mergedMap.set(`${ev.id}_${ev.date}`, ev);
         });
 
-        pulledGCalEvents = externalEvents;
+        pulledGCalEvents = Array.from(mergedMap.values());
         localStorage.setItem('paper_planner_gcal_events_v4', JSON.stringify(pulledGCalEvents));
         gcalSyncConfig.lastSyncedAt = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         localStorage.setItem('paper_planner_gcal_cfg_v4', JSON.stringify(gcalSyncConfig));
@@ -6720,11 +6924,13 @@
         updateGCalSyncUIState();
         renderPlannerSpread();
         if (showAlert) {
-          alert(`Pulled ${pulledGCalEvents.length} live event(s) & invite(s) from Google Calendar (${gcalSyncConfig.calendarName || 'Primary'})!`);
+          alert(`Pulled ${fetchedEvents.length} live event(s) across ${targetMonths.length} month(s) from Google Calendar (${gcalSyncConfig.calendarName || 'Primary'})!`);
         }
       } catch (err) {
         console.error('Pull GCal error:', err);
         if (showAlert) alert('Could not pull Google Calendar events: ' + err.message);
+      } finally {
+        isGCalPullInProgress = false;
       }
     }
 
