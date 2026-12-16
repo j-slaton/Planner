@@ -96,13 +96,6 @@
       font-family: 'Caveat', cursive;
     }
 
-    /* Read-Only Shared Snapshot Mode */
-    body.readonly-mode .edit-only-control {
-      display: none !important;
-    }
-    body.readonly-mode input[type="checkbox"] {
-      pointer-events: none;
-    }
 
     /* Quick-Action Popover & Inline Edit Transitions */
     @keyframes popoverFadeIn {
@@ -154,6 +147,8 @@
     }
   </style>
 </head>
+<body class="h-full bg-stone-300 text-stone-800 flex flex-col min-h-screen selection:bg-amber-200">
+
 <!-- ==================== INTERACTIVE GOOGLE DOC MODAL & PICKER ENHANCEMENT ==================== -->
 <div id="gdocInteractiveModal" class="fixed inset-0 bg-stone-900/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-2 sm:p-4">
   <div class="bg-stone-50 rounded-2xl w-full max-w-6xl h-[90vh] flex flex-col paper-shadow border-2 border-stone-400 overflow-hidden">
@@ -315,7 +310,6 @@
   };
 
   window.saveGDocModalScratchpad = function () {
-    if (IS_READONLY_MODE) return;
     const val = document.getElementById('gdocModalScratchpad').value;
     const badge = document.getElementById('gdocNotesSaveBadge');
 
@@ -455,7 +449,7 @@
   document.addEventListener('click', (e) => {
     const anchor = e.target.closest('a[href]');
     if (!anchor) return;
-    if (anchor.id === 'gdocOpenExternalBtn' || anchor.dataset.externalLink === 'true') return;
+    if (anchor.id === 'gdocOpenExternalBtn') return;
     const href = anchor.getAttribute('href') || '';
     if (!isGoogleWorkspaceDocUrl(href)) return;
 
@@ -471,15 +465,11 @@
   document.getElementById('gdocInteractiveModal')?.addEventListener('click', (e) => {
     if (e.target.id === 'gdocInteractiveModal') window.closeGoogleDocModal();
   });
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') window.closeGoogleDocModal();
-  });
 
   window.addEventListener('DOMContentLoaded', injectGoogleDocButtons);
 })();
 </script>
 
-<body class="h-full bg-stone-300 text-stone-800 flex flex-col min-h-screen selection:bg-amber-200">
 
   <!-- TOP NAVIGATION BAR -->
   <header class="bg-stone-800 text-stone-100 shadow-md border-b border-stone-700 sticky top-0 z-30">
@@ -616,15 +606,13 @@
      <div class="my-1 border-t border-stone-700"></div>
       <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-stone-400">Help</div>
       <a href="https://docs.google.com/document/d/1ez_fPgBZ5K99yxHfVQ2wVxbaP1LMdK9ZzhoPU9s8Vys/edit?tab=t.0"
-        target="_blank"
-        rel="noopener noreferrer"
-        data-external-link="true"
+        target="_blank" rel="noopener noreferrer"
         onclick="closeSetupDropdown();"
         class="w-full text-left px-3.5 py-2.5 hover:bg-stone-700 flex items-center gap-2.5 transition-colors">
         <i class="fa-solid fa-circle-question text-sky-300 w-4 text-center"></i>
         <div>
           <div class="font-semibold text-sky-200">Tutorial Guide</div>
-          <div class="text-[10px] text-stone-400">Step-by-step planner walkthrough</div>
+          <div class="text-[10px] text-stone-400">Open Google Doc walkthrough</div>
         </div>
       </a>
     </div>
@@ -825,6 +813,9 @@
                 </h4>
                 <div class="flex items-center gap-1.5">
                   <span id="noteSaveStatus" class="text-[10px] text-stone-400 italic">Auto-saved</span>
+                  <button type="button" onclick="openAllDailyNotesModal()" title="View and search all saved daily notes" class="text-[10px] font-semibold text-stone-800 bg-stone-200/90 hover:bg-stone-300 px-2 py-0.5 rounded border border-stone-300 inline-flex items-center gap-1">
+                    <i class="fa-solid fa-book-open text-[9px] text-amber-800"></i> All Notes (<span id="allDailyNotesCountBadge">0</span>)
+                  </button>
                   <button onclick="syncSingleDailyNoteToGoogleCalendar(selectedDateStr, true)" title="Push this day's notes & links to Google Calendar" class="edit-only-control text-[10px] font-semibold text-sky-900 bg-sky-100/90 hover:bg-sky-200 px-2 py-0.5 rounded border border-sky-300 inline-flex items-center gap-1">
                     <i class="fa-brands fa-google text-[9px]"></i> Sync Note
                   </button>
@@ -1132,6 +1123,43 @@
   </div>
 
 
+  <!-- ==================== ALL DAILY NOTES VIEWER MODAL ==================== -->
+  <div id="allDailyNotesModal" class="fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-stone-50 rounded-2xl max-w-2xl w-full p-6 paper-shadow border border-stone-300 space-y-4 max-h-[88vh] flex flex-col">
+      <div class="flex justify-between items-center border-b border-stone-300 pb-2">
+        <h3 class="font-serif text-lg font-bold text-stone-900 flex items-center gap-2">
+          <i class="fa-solid fa-feather-pointed text-amber-800"></i> All Daily Notes &amp; Links
+        </h3>
+        <button type="button" onclick="closeAllDailyNotesModal()" class="text-stone-400 hover:text-stone-700 p-1">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <div class="relative flex-1 min-w-[200px]">
+          <i class="fa-solid fa-magnifying-glass absolute left-2.5 top-2.5 text-stone-400"></i>
+          <input type="text" id="allDailyNotesSearchInput" oninput="renderAllDailyNotesList()"
+            placeholder="Search notes, meeting takeaways, or pasted links..."
+            class="w-full pl-8 pr-3 py-1.5 bg-white border border-stone-300 rounded-lg focus:outline-none focus:border-amber-700">
+        </div>
+        <select id="allDailyNotesScopeSelect" onchange="renderAllDailyNotesList()"
+          class="bg-white border border-stone-300 rounded-lg px-2.5 py-1.5 font-medium text-stone-800 focus:outline-none">
+          <option value="ACTIVE_YEAR">Active School Year</option>
+          <option value="ALL_YEARS">All Saved Years</option>
+        </select>
+      </div>
+
+      <div id="allDailyNotesListContainer" class="flex-1 overflow-y-auto space-y-2.5 pr-1 text-xs min-h-[220px]">
+        <!-- Populated dynamically -->
+      </div>
+
+      <div class="pt-2 border-t border-stone-300 flex justify-between items-center text-[11px] text-stone-500">
+        <span id="allDailyNotesSummaryLabel">0 days with notes</span>
+        <button type="button" onclick="closeAllDailyNotesModal()" class="px-4 py-1.5 bg-stone-800 text-white rounded-lg text-xs font-medium">Close</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== JSON BACKUP & RESTORE MODAL ==================== -->
   <div id="backupModal" class="fixed inset-0 bg-stone-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
     <div class="bg-stone-50 rounded-2xl max-w-lg w-full p-6 paper-shadow border border-stone-300 space-y-4">
@@ -1319,6 +1347,37 @@
           <textarea id="inputTaskNotes" rows="2" placeholder="Paste additional URLs or checklist details..." class="w-full p-2 bg-white border border-stone-300 rounded-lg focus:outline-none resize-none"></textarea>
         </div>
 
+        <!-- Subtasks Checklist Editor -->
+        <div class="bg-amber-50/60 p-3 rounded-lg border border-amber-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <label class="font-bold text-stone-800 flex items-center gap-1.5">
+              <i class="fa-solid fa-list-check text-amber-800"></i> Subtasks Checklist
+            </label>
+            <span id="modalSubtasksCountLabel" class="text-[10px] font-semibold text-stone-500">0/0 done</span>
+          </div>
+
+          <div id="modalSubtasksList" class="space-y-2 max-h-56 overflow-y-auto pr-0.5"></div>
+
+          <div class="space-y-1.5 pt-1.5 border-t border-amber-200/80">
+            <textarea id="modalNewSubtaskText" rows="1"
+              oninput="autoResizeSubtaskTextarea(this)"
+              onkeydown="if(event.key==='Enter' && !event.shiftKey){event.preventDefault();addModalSubtaskRow();}"
+              placeholder="Add a subtask (press Enter to add, Shift+Enter for new line)..."
+              class="w-full min-h-[36px] px-2.5 py-1.5 bg-white border border-stone-300 rounded text-xs focus:outline-none focus:border-amber-700 resize-y leading-normal"></textarea>
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 text-[11px] text-stone-600">
+                <span>Due date:</span>
+                <input type="date" id="modalNewSubtaskDate" title="Optional subtask due date"
+                  class="p-1 bg-white border border-stone-300 rounded text-[11px] focus:outline-none focus:border-amber-700">
+              </div>
+              <button type="button" onclick="addModalSubtaskRow()"
+                class="px-3 py-1.5 bg-amber-800 hover:bg-amber-900 text-white rounded text-[11px] font-semibold shrink-0">
+                + Add Subtask
+              </button>
+            </div>
+          </div>
+        </div>
+
         <!-- Live Sharing & Co-Op Task Collaboration -->
         <div class="bg-indigo-50/80 p-3 rounded-lg border border-indigo-200 space-y-2.5">
           <label class="flex items-start gap-2 text-indigo-950 font-semibold cursor-pointer">
@@ -1492,24 +1551,15 @@
 
 
   <!-- ==================== GOOGLE CLOUD SYNC, TEAM LIVE SHARING & EXPORT MODAL ==================== -->
- <div id="syncGuideModal" class="fixed inset-0 bg-stone-900/70 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+  <div id="syncGuideModal" class="fixed inset-0 bg-stone-900/70 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
     <div class="bg-stone-50 rounded-2xl max-w-2xl w-full p-6 paper-shadow border border-stone-300 space-y-4 max-h-[92vh] overflow-y-auto">
-      <div class="flex justify-between items-center border-b border-stone-300 pb-3 gap-2">
+      <div class="flex justify-between items-center border-b border-stone-300 pb-3">
         <h3 class="font-serif text-xl font-bold text-stone-900 flex items-center gap-2">
           <i class="fa-brands fa-google text-amber-800"></i> Google Drive, Calendar &amp; Live Team Sharing
         </h3>
-        <div class="flex items-center gap-3">
-          <a href="https://docs.google.com/document/d/1ez_fPgBZ5K99yxHfVQ2wVxbaP1LMdK9ZzhoPU9s8Vys/edit?tab=t.0"
-            target="_blank"
-            rel="noopener noreferrer"
-            data-external-link="true"
-            class="text-xs font-semibold text-sky-800 hover:text-sky-950 bg-sky-100 hover:bg-sky-200 border border-sky-300 px-2.5 py-1 rounded-lg inline-flex items-center gap-1.5">
-            <i class="fa-solid fa-circle-question"></i> Tutorial Guide
-          </a>
-          <button onclick="closeSyncGuideModal()" class="text-stone-400 hover:text-stone-700">
-            <i class="fa-solid fa-xmark"></i>
-          </button>
-        </div>
+        <button onclick="closeSyncGuideModal()" class="text-stone-400 hover:text-stone-700">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
       </div>
 
       <!-- LIVE GOOGLE CONNECTION CARD -->
@@ -2066,8 +2116,6 @@
     let gcalAccessToken = '';
     let gcalTokenExpiry = 0;
     let gcalTokenClient = null;
-    const EMBEDDED_READONLY_SNAPSHOT = null;
-    const IS_READONLY_MODE = !!(EMBEDDED_READONLY_SNAPSHOT && EMBEDDED_READONLY_SNAPSHOT.readOnly === true);
     let availableStartYears = [2026, 2027, 2028, 2029];
     let activeStartYear = 2026;
     let ACADEMIC_YEAR_MONTHS = buildAcademicMonthsForStartYear(activeStartYear);
@@ -2103,10 +2151,6 @@
 
     // Initialization
     window.addEventListener('DOMContentLoaded', () => {
-      if (IS_READONLY_MODE) {
-        applyReadOnlyModeUI();
-        initOrgDomainGateIfNeeded();
-      }
       loadStorageData();
       initSchoolYearContext();
       syncRoleAndPeopleDropdowns();
@@ -2274,12 +2318,6 @@
       }, 20000);
     }
 
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && hasValidGCalToken() && (sharedFeedConfig.subscriptions || []).length > 0) {
-        refreshAllSubscribedCoworkerFeeds(false);
-      }
-    });
-
     // --- CSV TEMPLATE DOWNLOAD & BULK IMPORT ---
     function downloadCSVTaskTemplate() {
       const headers = [
@@ -2356,7 +2394,7 @@
 
     function handleImportTasksCSV(event) {
       const file = event.target.files?.[0];
-      if (!file || IS_READONLY_MODE) return;
+      if (!file) return;
 
       const reader = new FileReader();
       reader.onload = (e) => {
@@ -2469,86 +2507,6 @@
       triggerOverviewAutoSaveFeedback();
     }
 
-    function parseJwtPayload(token) {
-      try {
-        const base64Url = token.split('.')[1];
-        const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
-        const jsonPayload = decodeURIComponent(atob(base64).split('').map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2)).join(''));
-        return JSON.parse(jsonPayload);
-      } catch (e) {
-        return null;
-      }
-    }
-
-    function initOrgDomainGateIfNeeded() {
-      const allowedDomains = EMBEDDED_READONLY_SNAPSHOT?.allowedDomains || [];
-      const gateClientId = (EMBEDDED_READONLY_SNAPSHOT?.oauthClientId || '').trim();
-      if (!Array.isArray(allowedDomains) || allowedDomains.length === 0) return;
-
-      const overlay = document.getElementById('orgDomainGateOverlay');
-      const domainLabel = document.getElementById('orgGateAllowedDomainsList');
-      const errBox = document.getElementById('orgGateErrorBox');
-      const btnWrap = document.getElementById('orgGateSignInButtonWrap');
-      if (!overlay) return;
-
-      overlay.classList.remove('hidden');
-      domainLabel.innerText = allowedDomains.map(d => '@' + d.replace(/^@/, '')).join('  •  ');
-
-      if (!gateClientId) {
-        errBox.classList.remove('hidden');
-        errBox.innerText = 'Snapshot configuration missing Google OAuth Client ID. Ask the planner owner to re-export with a valid Client ID.';
-        return;
-      }
-
-      const renderGsiGate = () => {
-        if (!window.google?.accounts?.id) {
-          setTimeout(renderGsiGate, 250);
-          return;
-        }
-        google.accounts.id.initialize({
-          client_id: gateClientId,
-          callback: (resp) => {
-            const payload = parseJwtPayload(resp?.credential || '');
-            const email = (payload?.email || '').toLowerCase();
-            const verified = !!payload?.email_verified;
-            const emailDomain = email.includes('@') ? email.split('@')[1] : '';
-            const allowedNormalized = allowedDomains.map(d => d.toLowerCase().replace(/^@/, '').trim());
-
-            if (verified && emailDomain && allowedNormalized.includes(emailDomain)) {
-              overlay.classList.add('hidden');
-              const stamp = document.getElementById('readOnlyPublishedStamp');
-              if (stamp) stamp.innerText += ` • Verified: ${email}`;
-            } else {
-              errBox.classList.remove('hidden');
-              errBox.innerText = `Access denied for "${email || 'unknown account'}". Please sign in with an authorized ${allowedNormalized.map(d => '@' + d).join(' or ')} email address.`;
-            }
-          }
-        });
-        google.accounts.id.renderButton(btnWrap, { theme: 'filled_blue', size: 'large', text: 'signin_with', shape: 'pill' });
-      };
-      renderGsiGate();
-    }
-
-    function applyReadOnlyModeUI() {
-      document.body.classList.add('readonly-mode');
-      const banner = document.getElementById('readOnlyBanner');
-      if (banner) banner.classList.remove('hidden');
-      const stamp = document.getElementById('readOnlyPublishedStamp');
-      if (stamp && EMBEDDED_READONLY_SNAPSHOT?.publishedAt) {
-        stamp.innerText = 'Published: ' + EMBEDDED_READONLY_SNAPSHOT.publishedAt;
-      }
-      const phaseInput = document.getElementById('leftMonthPhaseInput');
-      if (phaseInput) {
-        phaseInput.readOnly = true;
-        phaseInput.title = 'Read-Only View';
-      }
-      const notesPreview = document.getElementById('dailyNotesPreview');
-      if (notesPreview) {
-        notesPreview.removeAttribute('onclick');
-        notesPreview.classList.remove('cursor-text');
-      }
-    }
-
     function initSchoolYearContext() {
       const today = new Date();
       const todayISO = formatDateISO(today);
@@ -2657,21 +2615,6 @@
     }
 
     function loadStorageData() {
-      if (IS_READONLY_MODE && EMBEDDED_READONLY_SNAPSHOT) {
-        const snap = EMBEDDED_READONLY_SNAPSHOT;
-        if (Array.isArray(snap.availableStartYears)) availableStartYears = snap.availableStartYears;
-        if (typeof snap.activeStartYear === 'number') activeStartYear = snap.activeStartYear;
-        if (Array.isArray(snap.plannerTasks)) plannerTasks = snap.plannerTasks.map(t => ({ ...t, shareLive: !!t.shareLive, subtasks: (t.subtasks || []).map(normalizeSubtask) }));
-        if (Array.isArray(snap.schoolHolidays)) schoolHolidays = snap.schoolHolidays;
-        if (Array.isArray(snap.customRoles)) customRoles = snap.customRoles;
-        if (Array.isArray(snap.savedPeopleGroups)) savedPeopleGroups = snap.savedPeopleGroups;
-        if (snap.dailyNotes && typeof snap.dailyNotes === 'object') dailyNotes = snap.dailyNotes;
-        if (snap.categorySummaryNotes && typeof snap.categorySummaryNotes === 'object') categorySummaryNotes = snap.categorySummaryNotes;
-        if (snap.customMonthPhases && typeof snap.customMonthPhases === 'object') customMonthPhases = snap.customMonthPhases;
-        if (snap.emailBriefDrafts && typeof snap.emailBriefDrafts === 'object') emailBriefDrafts = snap.emailBriefDrafts;
-        return;
-      }
-
       // Years
       const savedYears = localStorage.getItem('paper_planner_years_v3');
       if (savedYears) {
@@ -2697,7 +2640,7 @@
       }
 
       // Tasks
-      const savedTasks = localStorage.getItem('paper_planner_tasks_v3') || localStorage.getItem('paper_planner_tasks_v2');
+      const savedTasks = localStorage.getItem('paper_planner_tasks_v3');
       if (savedTasks) {
         try {
           plannerTasks = JSON.parse(savedTasks).map(t => ({
@@ -2714,7 +2657,7 @@
       }
 
       // Holidays
-      const savedHolidays = localStorage.getItem('paper_planner_holidays_v3') || localStorage.getItem('paper_planner_holidays_v2');
+      const savedHolidays = localStorage.getItem('paper_planner_holidays_v3');
       if (savedHolidays) {
         try { schoolHolidays = JSON.parse(savedHolidays); } catch(e) { schoolHolidays = [...DEFAULT_HOLIDAYS]; }
       } else {
@@ -2723,7 +2666,7 @@
       }
 
       // Daily Notes
-      const savedNotes = localStorage.getItem('paper_planner_notes_v3') || localStorage.getItem('paper_planner_notes_v2');
+      const savedNotes = localStorage.getItem('paper_planner_notes_v3');
       if (savedNotes) {
         try { dailyNotes = JSON.parse(savedNotes); } catch(e) { dailyNotes = {}; }
       }
@@ -2775,25 +2718,23 @@
     }
 
     function stampLocalUpdated() {
-      if (IS_READONLY_MODE) return;
       localStorage.setItem('paper_planner_local_updated_v4', new Date().toISOString());
       scheduleGoogleDriveAutoSave();
     }
     function saveTasks() {
-      if (IS_READONLY_MODE) return;
       localStorage.setItem('paper_planner_tasks_v3', JSON.stringify(plannerTasks));
       stampLocalUpdated();
       scheduleSharedFeedPublish();
     }
-    function saveHolidays() { if (IS_READONLY_MODE) return; localStorage.setItem('paper_planner_holidays_v3', JSON.stringify(schoolHolidays)); stampLocalUpdated(); }
-    function saveNotes() { if (IS_READONLY_MODE) return; localStorage.setItem('paper_planner_notes_v3', JSON.stringify(dailyNotes)); stampLocalUpdated(); }
-    function saveRoles() { if (IS_READONLY_MODE) return; localStorage.setItem('paper_planner_roles_v3', JSON.stringify(customRoles)); stampLocalUpdated(); }
-    function savePeopleGroups() { if (IS_READONLY_MODE) return; localStorage.setItem('paper_planner_people_v3', JSON.stringify(savedPeopleGroups)); stampLocalUpdated(); }
-    function saveCategorySummaryNotes() { if (IS_READONLY_MODE) return; localStorage.setItem('paper_planner_cat_notes_v3', JSON.stringify(categorySummaryNotes)); stampLocalUpdated(); }
-    function saveCustomMonthPhases() { if (IS_READONLY_MODE) return; localStorage.setItem('paper_planner_phases_v3', JSON.stringify(customMonthPhases)); stampLocalUpdated(); }
-    function saveEmailBriefDrafts() { if (IS_READONLY_MODE) return; localStorage.setItem('paper_planner_brief_drafts_v1', JSON.stringify(emailBriefDrafts)); stampLocalUpdated(); }
-    function saveEmailBriefTemplates() { if (IS_READONLY_MODE) return; localStorage.setItem('paper_planner_brief_templates_v1', JSON.stringify(emailBriefTemplates)); stampLocalUpdated(); }
-    function saveSharedFeedConfig() { if (IS_READONLY_MODE) return; localStorage.setItem('paper_planner_shared_feeds_v1', JSON.stringify(sharedFeedConfig)); }
+    function saveHolidays() { localStorage.setItem('paper_planner_holidays_v3', JSON.stringify(schoolHolidays)); stampLocalUpdated(); }
+    function saveNotes() { localStorage.setItem('paper_planner_notes_v3', JSON.stringify(dailyNotes)); stampLocalUpdated(); }
+    function saveRoles() { localStorage.setItem('paper_planner_roles_v3', JSON.stringify(customRoles)); stampLocalUpdated(); }
+    function savePeopleGroups() { localStorage.setItem('paper_planner_people_v3', JSON.stringify(savedPeopleGroups)); stampLocalUpdated(); }
+    function saveCategorySummaryNotes() { localStorage.setItem('paper_planner_cat_notes_v3', JSON.stringify(categorySummaryNotes)); stampLocalUpdated(); }
+    function saveCustomMonthPhases() { localStorage.setItem('paper_planner_phases_v3', JSON.stringify(customMonthPhases)); stampLocalUpdated(); }
+    function saveEmailBriefDrafts() { localStorage.setItem('paper_planner_brief_drafts_v1', JSON.stringify(emailBriefDrafts)); stampLocalUpdated(); }
+    function saveEmailBriefTemplates() { localStorage.setItem('paper_planner_brief_templates_v1', JSON.stringify(emailBriefTemplates)); stampLocalUpdated(); }
+    function saveSharedFeedConfig() { localStorage.setItem('paper_planner_shared_feeds_v1', JSON.stringify(sharedFeedConfig)); }
 
     const TASK_STATUS_META = {
       'Not Started':             { badge: 'bg-stone-100 text-stone-700 border-stone-300',       bar: 'bg-stone-400' },
@@ -2820,7 +2761,6 @@
     }
 
     function updateTaskProgressionStatus(taskId, newStatus, dateStr = '') {
-      if (IS_READONLY_MODE) return;
       const task = plannerTasks.find(t => t.id === taskId);
       if (!task) return;
 
@@ -2855,7 +2795,6 @@
     }
 
     function updateTaskInlinePerson(taskId, newPerson) {
-      if (IS_READONLY_MODE) return;
       const task = plannerTasks.find(t => t.id === taskId);
       if (!task) return;
       task.person = newPerson;
@@ -2881,7 +2820,6 @@
     }
 
     function openYearPhasesModal() {
-      if (IS_READONLY_MODE) return;
       document.getElementById('yearPhasesModalYearLabel').innerText = `${activeStartYear}-${activeStartYear + 1}`;
       const container = document.getElementById('yearPhasesListContainer');
       container.innerHTML = ACADEMIC_YEAR_MONTHS.map(m => {
@@ -3202,10 +3140,16 @@
     function applyActivePlannerFilters(occurrencesList) {
       const roleFilter = document.getElementById('filterRoleSelect').value;
       const personFilter = document.getElementById('filterPersonSelect').value;
+      const hideDone = typeof window.isHideCompletedGlobalActive === 'function' && window.isHideCompletedGlobalActive();
       return occurrencesList.filter(o => {
         const matchRole = roleFilter === 'ALL' || o.role === roleFilter;
         const matchPerson = personFilter === 'ALL' || (o.person || '') === personFilter;
-        return matchRole && matchPerson;
+        if (!matchRole || !matchPerson) return false;
+        if (hideDone && !o.isSubtaskOccurrence) {
+          const parentDone = (typeof getEffectiveTaskStatus === 'function' && getEffectiveTaskStatus(o, o.occurrenceDate) === 'Completed') || !!o.isCompleted || !!o.completed;
+          if (parentDone) return false;
+        }
+        return true;
       });
     }
 
@@ -3502,19 +3446,19 @@
           const guestCountBadge = (ev.attendees && ev.attendees.length > 0)
             ? `<span class="text-[9px] font-semibold text-sky-900 bg-sky-100 border border-sky-300 px-1.5 py-0.2 rounded shrink-0" title="${escapeHtml(ev.attendees.join(', '))}"><i class="fa-solid fa-users text-[8px]"></i> ${ev.attendees.length}</span>`
             : '';
-          const editGuestsBtn = !IS_READONLY_MODE
+          const editGuestsBtn = true
             ? `<button onclick="openGCalEventEditModal('${escapeHtml(ev.id)}')" class="text-[10px] font-semibold text-sky-900 bg-sky-100 hover:bg-sky-200 border border-sky-300 px-1.5 py-0.5 rounded shrink-0" title="Edit guests & color on this Google Calendar event"><i class="fa-solid fa-user-pen text-[8px]"></i> Guests</button>`
             : '';
           const alreadyAddedTask = plannerTasks.find(t => t.sourceGCalEventId === ev.id && t.date === ev.date);
           const addToDayBtn = alreadyAddedTask
-            ? `<button onclick="focusAddedGCalTaskInDayList('${escapeHtml(alreadyAddedTask.id)}')" class="text-[10px] font-bold text-emerald-950 bg-emerald-100 hover:bg-emerald-200 border border-emerald-400 px-2 py-0.5 rounded shadow-2xs shrink-0 inline-flex items-center gap-1 transition-all" title="Added to Day's Tasks below — click to scroll & highlight"><i class="fa-solid fa-circle-check text-[9px] text-emerald-700"></i> In Tasks ↓</button>`
-            : `<div class="inline-flex items-center rounded overflow-hidden border border-amber-400 shadow-2xs shrink-0">
+            ? `<button onclick="focusAddedGCalTaskInDayList('${escapeHtml(alreadyAddedTask.id)}')" class="text-[10px] font-bold text-emerald-950 bg-emerald-100 hover:bg-emerald-200 border border-emerald-400 px-2 py-0.5 rounded shadow-sm shrink-0 inline-flex items-center gap-1 transition-all" title="Added to Day's Tasks below — click to scroll & highlight"><i class="fa-solid fa-circle-check text-[9px] text-emerald-700"></i> In Tasks ↓</button>`
+            : `<div class="inline-flex items-center rounded overflow-hidden border border-amber-400 shadow-sm shrink-0">
                 <button onclick="copyGCalInviteToTask('${escapeHtml(ev.id)}', false)" class="text-[10px] font-bold text-amber-950 bg-amber-200/90 hover:bg-amber-300 px-2 py-0.5 inline-flex items-center gap-1 transition-colors" title="Add this Google Calendar event/invite directly into Day's Tasks below"><i class="fa-solid fa-plus text-[8px]"></i> Add as Task</button>
                 <button onclick="copyGCalInviteToTask('${escapeHtml(ev.id)}', true)" class="text-[10px] font-semibold text-amber-900 bg-amber-100 hover:bg-amber-200 border-l border-amber-400 px-1.5 py-0.5 inline-flex items-center" title="Add as Task and open editor to pick Role, Person, or Notes"><i class="fa-solid fa-sliders text-[8px]"></i></button>
               </div>`;
           const isAwaitingRsvp = ev.responseStatus === 'needsAction' || ev.responseStatus === 'tentative';
-          const rsvpActionBtns = (!IS_READONLY_MODE && ev.isInvite && isAwaitingRsvp)
-            ? `<div class="inline-flex items-center rounded overflow-hidden border border-emerald-400 shadow-2xs shrink-0">
+          const rsvpActionBtns = (ev.isInvite && isAwaitingRsvp)
+            ? `<div class="inline-flex items-center rounded overflow-hidden border border-emerald-400 shadow-sm shrink-0">
                 <button onclick="respondToGCalInvite('${escapeHtml(ev.id)}', 'accepted')" class="text-[10px] font-bold bg-emerald-100 hover:bg-emerald-200 text-emerald-950 px-2 py-0.5 inline-flex items-center gap-1" title="Accept invite on Google Calendar and add to Day's Tasks">
                   <i class="fa-solid fa-check text-[8px]"></i> Accept
                 </button>
@@ -3620,10 +3564,10 @@
 
           const isFromGCal = !!(t.importedFromGCal || t.sourceGCalEventId || String(t.id || '').startsWith('gcal_copy_') || (Array.isArray(t.tags) && (t.tags.includes('calendar-invite') || t.tags.includes('google-calendar'))));
           const justAddedPill = isJustAdded
-            ? `<span class="text-[9px] font-extrabold uppercase tracking-wider text-amber-950 bg-amber-300 px-1.5 py-0.2 rounded border border-amber-500 inline-flex items-center gap-1 shadow-2xs"><i class="fa-solid fa-sparkles text-[8px]"></i> Added</span>`
+            ? `<span class="text-[9px] font-extrabold uppercase tracking-wider text-amber-950 bg-amber-300 px-1.5 py-0.2 rounded border border-amber-500 inline-flex items-center gap-1 shadow-sm"><i class="fa-solid fa-sparkles text-[8px]"></i> Added</span>`
             : '';
           const fromGCalBadge = isFromGCal
-            ? `${justAddedPill}<span class="text-[9px] font-bold text-sky-950 bg-sky-100 px-1.5 py-0.2 rounded border border-sky-400 inline-flex items-center gap-1 shadow-2xs" title="${escapeHtml(t.gcalOrganizer ? 'Imported from Google Calendar Invite (' + t.gcalOrganizer + ')' : 'Added from Google Calendar & Invites')}"><i class="fa-brands fa-google text-[8px] text-sky-700"></i> ${t.isGCalInvite ? 'From GCal Invite' : 'From Google Calendar'}</span>`
+            ? `${justAddedPill}<span class="text-[9px] font-bold text-sky-950 bg-sky-100 px-1.5 py-0.2 rounded border border-sky-400 inline-flex items-center gap-1 shadow-sm" title="${escapeHtml(t.gcalOrganizer ? 'Imported from Google Calendar Invite (' + t.gcalOrganizer + ')' : 'Added from Google Calendar & Invites')}"><i class="fa-brands fa-google text-[8px] text-sky-700"></i> ${t.isGCalInvite ? 'From GCal Invite' : 'From Google Calendar'}</span>`
             : justAddedPill;
 
           const gcalSyncBadge = t.gcal
@@ -3803,6 +3747,86 @@
     }
 
     // --- DAILY NOTES LINKIFY & TOGGLE ---
+    function updateAllDailyNotesCountBadge() {
+      const badge = document.getElementById('allDailyNotesCountBadge');
+      if (!badge) return;
+      const count = Object.keys(dailyNotes).filter(d => (dailyNotes[d] || '').trim().length > 0).length;
+      badge.innerText = String(count);
+    }
+
+    function openAllDailyNotesModal() {
+      const searchInp = document.getElementById('allDailyNotesSearchInput');
+      if (searchInp) searchInp.value = '';
+      renderAllDailyNotesList();
+      document.getElementById('allDailyNotesModal').classList.remove('hidden');
+    }
+
+    function closeAllDailyNotesModal() {
+      document.getElementById('allDailyNotesModal').classList.add('hidden');
+    }
+
+    function jumpToDailyNoteDate(dateStr) {
+      closeAllDailyNotesModal();
+      if (currentView !== 'planner') switchBinderView('planner');
+      changeSelectedDate(dateStr, true);
+    }
+
+    function renderAllDailyNotesList() {
+      const container = document.getElementById('allDailyNotesListContainer');
+      const summaryEl = document.getElementById('allDailyNotesSummaryLabel');
+      if (!container) return;
+
+      const query = (document.getElementById('allDailyNotesSearchInput')?.value || '').trim().toLowerCase();
+      const scope = document.getElementById('allDailyNotesScopeSelect')?.value || 'ACTIVE_YEAR';
+      const yearStart = `${activeStartYear}-07-01`;
+      const yearEnd = `${activeStartYear + 1}-06-30`;
+
+      const matchingDates = Object.keys(dailyNotes)
+        .filter(dateStr => {
+          const text = (dailyNotes[dateStr] || '').trim();
+          if (!text) return false;
+          if (scope === 'ACTIVE_YEAR' && (dateStr < yearStart || dateStr > yearEnd)) return false;
+          if (query) {
+            const niceDate = formatDateNice(dateStr).toLowerCase();
+            if (!text.toLowerCase().includes(query) && !dateStr.includes(query) && !niceDate.includes(query)) {
+              return false;
+            }
+          }
+          return true;
+        })
+        .sort((a, b) => b.localeCompare(a));
+
+      if (summaryEl) {
+        summaryEl.innerText = `${matchingDates.length} day${matchingDates.length === 1 ? '' : 's'} with notes`;
+      }
+
+      if (matchingDates.length === 0) {
+        container.innerHTML = `<div class="py-10 text-center text-stone-400 italic font-serif">No daily notes match your current filter.</div>`;
+        return;
+      }
+
+      container.innerHTML = matchingDates.map(dateStr => {
+        const text = dailyNotes[dateStr].trim();
+        const isCurrent = dateStr === selectedDateStr;
+        return `
+          <div class="bg-white p-3 rounded-xl border ${isCurrent ? 'border-amber-500 ring-1 ring-amber-400' : 'border-stone-200'} shadow-sm space-y-1.5">
+            <div class="flex items-center justify-between gap-2 border-b border-stone-100 pb-1.5">
+              <div class="flex items-center gap-2">
+                <span class="font-serif font-bold text-stone-900">${escapeHtml(formatDateNice(dateStr))}</span>
+                <span class="text-[10px] font-mono text-stone-400">${escapeHtml(dateStr)}</span>
+                ${isCurrent ? '<span class="text-[9px] font-bold uppercase px-1.5 py-0.2 rounded bg-amber-100 text-amber-900 border border-amber-300">Selected Day</span>' : ''}
+              </div>
+              <button type="button" onclick="jumpToDailyNoteDate('${dateStr}')"
+                class="text-[11px] font-semibold text-amber-900 bg-amber-100/90 hover:bg-amber-200 px-2.5 py-0.5 rounded border border-amber-300 inline-flex items-center gap-1 shrink-0">
+                <i class="fa-solid fa-calendar-day text-[9px]"></i> Open Day
+              </button>
+            </div>
+            <div class="text-xs text-stone-800 whitespace-pre-wrap break-words leading-relaxed notebook-lines px-2.5 py-1 rounded border border-stone-200/80">${linkifyText(text)}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
     function renderNotePreview() {
       const noteText = dailyNotes[selectedDateStr] || '';
       const previewEl = document.getElementById('dailyNotesPreview');
@@ -3811,10 +3835,10 @@
       } else {
         previewEl.innerHTML = linkifyText(noteText);
       }
+      updateAllDailyNotesCountBadge();
     }
 
     function toggleNoteEditMode(forceState) {
-      if (IS_READONLY_MODE) return;
       isEditingNote = (typeof forceState === 'boolean') ? forceState : !isEditingNote;
       const previewEl = document.getElementById('dailyNotesPreview');
       const textareaEl = document.getElementById('dailyNotesTextarea');
@@ -3848,6 +3872,7 @@
       const noteIndicator = document.getElementById('dailyNoteIndicator');
       if (val.trim().length > 0) noteIndicator.classList.remove('hidden');
       else noteIndicator.classList.add('hidden');
+      updateAllDailyNotesCountBadge();
     }
 
     // --- INCOMING TASKS RADAR ---
@@ -3973,7 +3998,6 @@
 
     function toggleOverviewPopover(e, type, taskId) {
       e.stopPropagation();
-      if (IS_READONLY_MODE) return;
       if (activeOverviewPopover && activeOverviewPopover.type === type && activeOverviewPopover.taskId === taskId) {
         activeOverviewPopover = null;
       } else {
@@ -3983,7 +4007,6 @@
     }
 
     function toggleSubtaskInlineEditor(type, taskId, subtaskId) {
-      if (IS_READONLY_MODE) return;
       if (activeSubtaskEditor && activeSubtaskEditor.type === type && activeSubtaskEditor.taskId === taskId && activeSubtaskEditor.subtaskId === subtaskId) {
         activeSubtaskEditor = null;
       } else {
@@ -4100,7 +4123,6 @@
 
     // 1. Click-to-Edit Title Inline
     function startInlineOverviewTitleEdit(taskId, displayEl) {
-      if (IS_READONLY_MODE) return;
       const task = plannerTasks.find(t => t.id === taskId);
       if (!task) return;
 
@@ -4140,7 +4162,6 @@
 
     // 1. Click-to-Edit Description / Notes Inline
     function startInlineOverviewNotesEdit(taskId, displayEl) {
-      if (IS_READONLY_MODE) return;
       const task = plannerTasks.find(t => t.id === taskId);
       if (!task) return;
 
@@ -4281,7 +4302,6 @@
 
     // 3. Interactive Subtasks CRUD & Drag Reorder
     function toggleOverviewSubtask(taskId, subtaskId) {
-      if (IS_READONLY_MODE) return;
       const task = plannerTasks.find(t => t.id === taskId);
       if (!task || !Array.isArray(task.subtasks)) return;
       const st = task.subtasks.find(s => s.id === subtaskId);
@@ -4354,16 +4374,16 @@
     }
 
     function startInlineSubtaskEdit(taskId, subtaskId, spanEl) {
-      if (IS_READONLY_MODE) return;
       const task = plannerTasks.find(t => t.id === taskId);
       const st = task?.subtasks?.find(s => s.id === subtaskId);
       if (!st) return;
 
-      const input = document.createElement('input');
-      input.type = 'text';
+      const input = document.createElement('textarea');
+      input.rows = 1;
       input.value = st.text;
-      input.className = 'flex-1 bg-white border-2 border-amber-700 rounded px-1.5 py-0.5 text-xs text-stone-900 focus:outline-none';
+      input.className = 'w-full flex-1 min-h-[34px] bg-white border-2 border-amber-700 rounded px-2 py-1 text-xs text-stone-900 leading-normal focus:outline-none resize-y';
       spanEl.replaceWith(input);
+      autoResizeSubtaskTextarea(input);
       input.focus();
       input.select();
 
@@ -4383,8 +4403,9 @@
         renderTaskOverview();
       };
 
+      input.addEventListener('input', () => autoResizeSubtaskTextarea(input));
       input.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
+        if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
           input.blur();
         } else if (e.key === 'Escape') {
@@ -4396,7 +4417,6 @@
     }
 
     function deleteOverviewSubtask(taskId, subtaskId) {
-      if (IS_READONLY_MODE) return;
       const task = plannerTasks.find(t => t.id === taskId);
       if (!task || !Array.isArray(task.subtasks)) return;
 
@@ -5036,7 +5056,6 @@
 
     // --- TOGGLE TASK OCCURRENCE COMPLETION ---
     function toggleTaskOccurrence(id, occurrenceDate) {
-      if (IS_READONLY_MODE) return;
       const task = plannerTasks.find(t => t.id === id);
       if (!task) return;
 
@@ -5069,7 +5088,6 @@
 
     // --- DELETE / DUPLICATE / MODAL HANDLERS ---
     function deleteTask(id) {
-      if (IS_READONLY_MODE) return;
       const idx = plannerTasks.findIndex(t => t.id === id);
       if (idx === -1) return;
       const removedTask = plannerTasks[idx];
@@ -5085,7 +5103,6 @@
     }
 
     function duplicateTask(id) {
-      if (IS_READONLY_MODE) return;
       const src = plannerTasks.find(t => t.id === id);
       if (!src) return;
 
@@ -5166,7 +5183,6 @@
     }
 
     function toggleTaskGCalMark(taskId) {
-      if (IS_READONLY_MODE) return;
       const task = plannerTasks.find(t => t.id === taskId);
       if (!task) return;
       task.gcal = !task.gcal;
@@ -5180,7 +5196,6 @@
     }
 
     function toggleTaskShareLive(taskId) {
-      if (IS_READONLY_MODE) return;
       const task = plannerTasks.find(t => t.id === taskId);
       if (!task) return;
       task.shareLive = !task.shareLive;
@@ -5193,8 +5208,94 @@
       }
     }
 
+    let modalDraftSubtasks = [];
+
+    function autoResizeSubtaskTextarea(el) {
+      if (!el) return;
+      el.style.height = 'auto';
+      const targetHeight = el.scrollHeight > 0 ? Math.max(el.scrollHeight, 36) : 36;
+      el.style.height = targetHeight + 'px';
+    }
+
+    function renderModalSubtasksList() {
+      const listEl = document.getElementById('modalSubtasksList');
+      const countEl = document.getElementById('modalSubtasksCountLabel');
+      if (!listEl) return;
+
+      if (countEl) {
+        const done = modalDraftSubtasks.filter(s => s.completed).length;
+        countEl.innerText = `${done}/${modalDraftSubtasks.length} done`;
+      }
+
+      if (modalDraftSubtasks.length === 0) {
+        listEl.innerHTML = `<div class="text-[11px] text-stone-400 italic py-1">No subtasks yet.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = modalDraftSubtasks.map((st, idx) => `
+        <div class="bg-white p-2 rounded-lg border border-stone-200 space-y-1.5">
+          <div class="flex items-start gap-2">
+            <input type="checkbox" ${st.completed ? 'checked' : ''}
+              onchange="modalDraftSubtasks[${idx}].completed = this.checked; renderModalSubtasksList();"
+              class="w-3.5 h-3.5 mt-1 text-amber-800 rounded border-stone-400 cursor-pointer shrink-0">
+            <textarea rows="1"
+              oninput="modalDraftSubtasks[${idx}].text = this.value; autoResizeSubtaskTextarea(this);"
+              placeholder="Subtask title..."
+              class="modal-subtask-textarea w-full min-w-0 min-h-[36px] px-2 py-1.5 bg-stone-50 focus:bg-white border border-stone-200 rounded text-xs leading-normal focus:outline-none focus:border-amber-700 resize-y ${st.completed ? 'line-through text-stone-400' : 'text-stone-800'}">${escapeHtml(st.text)}</textarea>
+          </div>
+          <div class="flex items-center justify-between pl-5 gap-2">
+            <div class="flex items-center gap-1.5 text-[10px] text-stone-500">
+              <i class="fa-regular fa-calendar text-amber-800"></i>
+              <input type="date" value="${escapeHtml(st.date || '')}"
+                onchange="modalDraftSubtasks[${idx}].date = this.value"
+                title="Optional subtask date"
+                class="p-1 bg-stone-50 border border-stone-200 rounded text-[11px] text-stone-700 focus:outline-none">
+            </div>
+            <button type="button" onclick="modalDraftSubtasks.splice(${idx}, 1); renderModalSubtasksList();"
+              title="Remove subtask"
+              class="text-[11px] text-stone-400 hover:text-rose-700 px-2 py-0.5 rounded hover:bg-rose-50 inline-flex items-center gap-1">
+              <i class="fa-solid fa-xmark"></i> Remove
+            </button>
+          </div>
+        </div>
+      `).join('');
+
+      listEl.querySelectorAll('.modal-subtask-textarea').forEach(autoResizeSubtaskTextarea);
+    }
+
+    function addModalSubtaskRow() {
+      const textInp = document.getElementById('modalNewSubtaskText');
+      const dateInp = document.getElementById('modalNewSubtaskDate');
+      const text = (textInp?.value || '').trim();
+      if (!text) return;
+
+      modalDraftSubtasks.push(normalizeSubtask({
+        id: 'st_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+        text,
+        completed: false,
+        date: dateInp?.value || '',
+        gcal: !!(dateInp?.value && document.getElementById('inputGCal')?.checked)
+      }));
+
+      if (textInp) {
+        textInp.value = '';
+        textInp.style.height = '36px';
+      }
+      if (dateInp) dateInp.value = '';
+      renderModalSubtasksList();
+      textInp?.focus();
+    }
+
+    function getCleanedModalSubtasks() {
+      if ((document.getElementById('modalNewSubtaskText')?.value || '').trim()) {
+        addModalSubtaskRow();
+      }
+      return modalDraftSubtasks
+        .filter(s => (s.text || '').trim().length > 0)
+        .map(s => normalizeSubtask({ ...s, text: s.text.trim() }));
+    }
+
     function openTaskModal() {
-      if (IS_READONLY_MODE) return;
       clearRecentlyAddedTaskCue(true);
       syncRoleAndPeopleDropdowns();
       document.getElementById('taskModalTitle').innerText = 'Write New Planner Task';
@@ -5215,6 +5316,10 @@
       document.getElementById('inputGCalColorId').value = '';
       document.getElementById('inputGCalGuests').value = '';
       document.getElementById('inputTaskNotes').value = '';
+      if (document.getElementById('modalNewSubtaskText')) document.getElementById('modalNewSubtaskText').value = '';
+      if (document.getElementById('modalNewSubtaskDate')) document.getElementById('modalNewSubtaskDate').value = '';
+      modalDraftSubtasks = [];
+      renderModalSubtasksList();
       document.getElementById('inputShareLive').checked = false;
       if (document.getElementById('inputCollabId')) document.getElementById('inputCollabId').value = '';
       toggleCollabIdBoxVisibility();
@@ -5222,10 +5327,10 @@
       document.getElementById('inputAnnualDefault').checked = true;
       toggleRepeatOptions();
       document.getElementById('taskModal').classList.remove('hidden');
+      document.querySelectorAll('#modalSubtasksList .modal-subtask-textarea').forEach(autoResizeSubtaskTextarea);
     }
 
     function openEditTaskModal(id) {
-      if (IS_READONLY_MODE) return;
       clearRecentlyAddedTaskCue(false);
       const task = plannerTasks.find(t => t.id === id);
       if (!task) return;
@@ -5260,6 +5365,12 @@
       document.getElementById('inputGCalColorId').value = task.gcalColorId || '';
       document.getElementById('inputGCalGuests').value = Array.isArray(task.gcalGuests) ? task.gcalGuests.join(', ') : (task.gcalGuests || '');
       document.getElementById('inputTaskNotes').value = task.notes || '';
+      if (document.getElementById('modalNewSubtaskText')) document.getElementById('modalNewSubtaskText').value = '';
+      if (document.getElementById('modalNewSubtaskDate')) document.getElementById('modalNewSubtaskDate').value = '';
+      modalDraftSubtasks = Array.isArray(task.subtasks)
+        ? task.subtasks.map(s => normalizeSubtask({ ...s }))
+        : [];
+      renderModalSubtasksList();
       document.getElementById('inputShareLive').checked = !!task.shareLive;
       if (document.getElementById('inputCollabId')) document.getElementById('inputCollabId').value = task.collabId || '';
       toggleCollabIdBoxVisibility();
@@ -5275,7 +5386,6 @@
 
     function handleTaskSubmit(e) {
       e.preventDefault();
-      if (IS_READONLY_MODE) return;
       const editId = document.getElementById('editTaskId').value;
       const title = document.getElementById('inputTitle').value.trim();
       const role = document.getElementById('inputRole').value;
@@ -5312,6 +5422,7 @@
       const gcal = document.getElementById('inputGCal').checked;
       const annualDefault = document.getElementById('inputAnnualDefault').checked;
 
+      const subtasks = getCleanedModalSubtasks();
       let savedTaskRef = null;
       if (editId) {
         const idx = plannerTasks.findIndex(t => t.id === editId);
@@ -5320,7 +5431,8 @@
             ...plannerTasks[idx],
             title, role, status,
             completed: (status === 'Completed'),
-            person, tags, date, startTime, endTime, frequency, repeatEnd, skipHolidays, link, gcalColorId, gcalGuests, notes, shareLive, collabId, gcal, annualDefault
+            person, tags, date, startTime, endTime, frequency, repeatEnd, skipHolidays, link, gcalColorId, gcalGuests, notes, shareLive, collabId, gcal, annualDefault,
+            subtasks
           };
           savedTaskRef = plannerTasks[idx];
         }
@@ -5331,7 +5443,7 @@
           person, tags, date, startTime, endTime, frequency, repeatEnd, skipHolidays, link, gcalColorId, gcalGuests, notes, shareLive, collabId, gcal, annualDefault,
           completed: (status === 'Completed'),
           completedDates: [],
-          subtasks: []
+          subtasks
         };
         plannerTasks.push(savedTaskRef);
       }
@@ -6381,7 +6493,7 @@
     }
 
     function scheduleSharedFeedPublish() {
-      if (IS_READONLY_MODE || !sharedFeedConfig.publishedFileId) return;
+      if (!sharedFeedConfig.publishedFileId) return;
       clearTimeout(sharedFeedPublishDebounceTimer);
       sharedFeedPublishDebounceTimer = setTimeout(() => {
         if (hasValidGCalToken()) {
@@ -6432,7 +6544,6 @@
     }
 
     async function publishMySharedFeedToDrive(showAlerts = false) {
-      if (IS_READONLY_MODE) return;
       saveSharedFeedSettings();
 
       if (!hasValidGCalToken()) {
@@ -6766,7 +6877,7 @@
     }
 
     function scheduleGoogleDriveAutoSave() {
-      if (IS_READONLY_MODE || gcalSyncConfig.driveAutoSync === false) return;
+      if (gcalSyncConfig.driveAutoSync === false) return;
       clearTimeout(driveSaveDebounceTimer);
       driveSaveDebounceTimer = setTimeout(() => {
         if (hasValidGCalToken()) {
@@ -6792,7 +6903,7 @@
     }
 
     async function savePlannerStateToGoogleDrive(showAlerts = false) {
-      if (IS_READONLY_MODE || !hasValidGCalToken()) {
+      if (!hasValidGCalToken()) {
         if (showAlerts) alert('Please connect your Google account first.');
         return;
       }
@@ -6851,7 +6962,7 @@
     }
 
     async function loadPlannerStateFromGoogleDrive(forceOverwrite = false) {
-      if (IS_READONLY_MODE || !hasValidGCalToken()) {
+      if (!hasValidGCalToken()) {
         if (forceOverwrite) alert('Please connect your Google account first.');
         return;
       }
@@ -7054,6 +7165,9 @@
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && hasValidGCalToken()) {
         pullGoogleCalendarEvents(false, 'ROLLING_WINDOW');
+        if ((sharedFeedConfig.subscriptions || []).length > 0) {
+          refreshAllSubscribedCoworkerFeeds(false);
+        }
       }
     });
 
@@ -7252,7 +7366,6 @@
     }
 
     function openGCalEventEditModal(gcalEventId) {
-      if (IS_READONLY_MODE) return;
       const ev = pulledGCalEvents.find(item => item.id === gcalEventId);
       if (!ev) return;
 
@@ -7306,7 +7419,6 @@
 
     async function handleSaveGCalEventEdits(e) {
       e.preventDefault();
-      if (IS_READONLY_MODE) return;
       const eventId = document.getElementById('editGCalEventId').value;
       const newTitle = document.getElementById('editGCalEventTitle').value.trim();
       const newColorId = document.getElementById('editGCalEventColorId').value;
@@ -7441,7 +7553,6 @@
     }
 
     async function respondToGCalInvite(gcalEventId, responseStatus) {
-      if (IS_READONLY_MODE) return;
       const ev = pulledGCalEvents.find(item => item.id === gcalEventId);
       if (!ev) return;
 
@@ -7489,7 +7600,6 @@
     }
 
     function copyGCalInviteToTask(gcalEventId, openEditor = false) {
-      if (IS_READONLY_MODE) return;
       const ev = pulledGCalEvents.find(item => item.id === gcalEventId);
       if (!ev) return;
 
@@ -7983,6 +8093,49 @@
       reader.readAsText(file);
     }
 
+    // --- SETUP DROPDOWN & GLOBAL MODAL / ESCAPE HANDLERS ---
+    function toggleSetupDropdown(e) {
+      if (e) e.stopPropagation();
+      const menu = document.getElementById('setupDropdownMenu');
+      const backdrop = document.getElementById('setupDropdownBackdrop');
+      if (!menu) return;
+      const isHidden = menu.classList.toggle('hidden');
+      if (backdrop) {
+        if (isHidden) backdrop.classList.add('hidden');
+        else backdrop.classList.remove('hidden');
+      }
+    }
+
+    function closeSetupDropdown() {
+      const menu = document.getElementById('setupDropdownMenu');
+      const backdrop = document.getElementById('setupDropdownBackdrop');
+      if (menu) menu.classList.add('hidden');
+      if (backdrop) backdrop.classList.add('hidden');
+    }
+
+    ['backupModal', 'syncGuideModal', 'taskModal', 'rolesModal', 'holidayModal', 'yearPhasesModal', 'gcalEventEditModal'].forEach((modalId) => {
+      const modalEl = document.getElementById(modalId);
+      if (modalEl) {
+        modalEl.addEventListener('click', (e) => {
+          if (e.target === modalEl) {
+            modalEl.classList.add('hidden');
+          }
+        });
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeSetupDropdown();
+        if (typeof closeSchoolYearPopover === 'function') closeSchoolYearPopover();
+        if (typeof window.closeGoogleDocModal === 'function') window.closeGoogleDocModal();
+        ['backupModal', 'syncGuideModal', 'taskModal', 'rolesModal', 'holidayModal', 'yearPhasesModal', 'gcalEventEditModal'].forEach((modalId) => {
+          const el = document.getElementById(modalId);
+          if (el) el.classList.add('hidden');
+        });
+      }
+    });
+
     // --- DATE HELPER ---
     function formatDateNice(dateStr) {
       const dateObj = parseLocalDate(dateStr);
@@ -8038,6 +8191,10 @@
   function saveHiddenMonthKeys() {
     localStorage.setItem(MONTHLY_HIDDEN_MONTHS_KEY, JSON.stringify(Array.from(hiddenMonthKeys)));
   }
+
+  window.isHideCompletedGlobalActive = function () {
+    return !!hideCompletedGlobal;
+  };
 
   function getResolvedMonthlyAnchorIdx() {
     if (typeof monthlyAnchorIdx === 'number' && monthlyAnchorIdx >= 0 && monthlyAnchorIdx < ACADEMIC_YEAR_MONTHS.length) {
@@ -8185,7 +8342,7 @@
             <p class="text-xs text-stone-600 mt-0.5">Focus on a 3-month rolling window or all 12 months, filter by shared coworkers or assignments, and hide individual months anytime.</p>
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs">
-            <div class="inline-flex rounded-lg border border-stone-300 bg-white p-0.5 shadow-2xs">
+            <div class="inline-flex rounded-lg border border-stone-300 bg-white p-0.5 shadow-sm">
               <button type="button" id="btnMonthlyModeWindow3" onclick="setMonthlyWindowMode('window3')" class="px-2.5 py-1 rounded-md font-semibold transition-colors">
                 3-Month Window
               </button>
@@ -8286,10 +8443,10 @@
     const btnAll = document.getElementById('btnMonthlyModeAll');
     if (btnW3 && btnAll) {
       if (monthlyWindowMode === 'window3') {
-        btnW3.className = 'px-2.5 py-1 rounded-md font-semibold bg-amber-700 text-white shadow-2xs transition-colors';
+        btnW3.className = 'px-2.5 py-1 rounded-md font-semibold bg-amber-700 text-white shadow-sm transition-colors';
         btnAll.className = 'px-2.5 py-1 rounded-md font-semibold text-stone-600 hover:bg-stone-100 transition-colors';
       } else {
-        btnAll.className = 'px-2.5 py-1 rounded-md font-semibold bg-amber-700 text-white shadow-2xs transition-colors';
+        btnAll.className = 'px-2.5 py-1 rounded-md font-semibold bg-amber-700 text-white shadow-sm transition-colors';
         btnW3.className = 'px-2.5 py-1 rounded-md font-semibold text-stone-600 hover:bg-stone-100 transition-colors';
       }
     }
@@ -8320,13 +8477,11 @@
     const selectedPerson = personSel ? personSel.value : 'ALL';
     const groupBy = groupSel ? groupSel.value : 'NONE';
 
-    if (roleSel && roleSel.options.length <= 1 && Array.isArray(customRoles)) {
-      customRoles.forEach(r => {
-        const opt = document.createElement('option');
-        opt.value = r.name;
-        opt.textContent = r.name;
-        roleSel.appendChild(opt);
-      });
+    if (roleSel && Array.isArray(customRoles)) {
+      const prevRole = roleSel.value || 'ALL';
+      roleSel.innerHTML = '<option value="ALL">All Roles</option>' +
+        customRoles.map(r => `<option value="${escapeHtml(r.name)}">${escapeHtml(r.name)}</option>`).join('');
+      if ([...roleSel.options].some(o => o.value === prevRole)) roleSel.value = prevRole;
     }
     if (personSel && typeof getAllKnownPeopleGroups === 'function') {
       const prevPerson = personSel.value || 'ALL';
@@ -8488,14 +8643,29 @@
         sharedOccs = sharedOccs.concat(items);
       });
 
-      let occs = [];
-      if (selectedSource === 'MY_TASKS') occs = ownOccs;
-      else if (selectedSource === 'MY_SHARED_ONLY') occs = ownOccs.filter(t => !!t.shareLive);
-      else if (selectedSource === 'SHARED_ALL' || selectedSource.startsWith('FEED:')) occs = sharedOccs;
-      else occs = [...ownOccs, ...sharedOccs];
+      let rawOccs = [];
+      if (selectedSource === 'MY_TASKS') rawOccs = ownOccs;
+      else if (selectedSource === 'MY_SHARED_ONLY') rawOccs = ownOccs.filter(t => !!t.shareLive);
+      else if (selectedSource === 'SHARED_ALL' || selectedSource.startsWith('FEED:')) rawOccs = sharedOccs;
+      else rawOccs = [...ownOccs, ...sharedOccs];
 
-      if (selectedRole !== 'ALL') occs = occs.filter(t => t.role === selectedRole);
-      if (selectedPerson !== 'ALL') occs = occs.filter(t => (t.person || '') === selectedPerson);
+      if (selectedRole !== 'ALL') rawOccs = rawOccs.filter(t => t.role === selectedRole);
+      if (selectedPerson !== 'ALL') rawOccs = rawOccs.filter(t => (t.person || '') === selectedPerson);
+
+      // Deduplicate multi-day tasks (tasks with endDate > date and frequency === 'once') so each displays as a single row per month with its Start -> End date range
+      const seenMultiDayKeys = new Set();
+      let occs = [];
+      rawOccs.forEach(t => {
+        const isMultiDayOnce = t.date && t.endDate && t.endDate > t.date && (t.frequency || 'once') === 'once';
+        if (isMultiDayOnce) {
+          const dedupeKey = t.isCoworkerShared
+            ? `shared_${t.coworkerFeedId || ''}_${t.id}`
+            : `own_${t.id}`;
+          if (seenMultiDayKeys.has(dedupeKey)) return;
+          seenMultiDayKeys.add(dedupeKey);
+        }
+        occs.push(t);
+      });
 
       const isParentDone = (t) => t.isCoworkerShared
         ? !!t.isCompleted
@@ -8591,10 +8761,7 @@
     const btnMonthly = document.getElementById('btn-view-monthly');
     if (view === 'monthly') {
       currentView = 'monthly';
-      if (typeof currentMonthIdx === 'number') {
-        monthlyAnchorIdx = currentMonthIdx;
-        localStorage.setItem(MONTHLY_ANCHOR_IDX_KEY, String(monthlyAnchorIdx));
-      }
+      getResolvedMonthlyAnchorIdx();
       document.getElementById('binderSpread')?.classList.add('hidden');
       document.getElementById('overviewBinderSpread')?.classList.add('hidden');
       document.getElementById('bossBinderSpread')?.classList.add('hidden');
@@ -8763,12 +8930,15 @@
           const dow = cursor.getDay();
           const skip = task.skipHolidays && (dow === 0 || dow === 6 || holidaySet.has(dStr));
           if (!skip && dStr >= startStr && dStr <= endStr) {
+            const occCompleted = Array.isArray(task.completedDates) && task.completedDates.length > 0
+              ? (task.completedDates.includes(dStr) || !!task.completed)
+              : !!task.completed;
             spanOccurrences.push({
               ...task,
               ...extraMeta,
               isSubtaskOccurrence: false,
               occurrenceDate: dStr,
-              isCompleted: !!task.completed
+              isCompleted: occCompleted
             });
           }
           cursor.setDate(cursor.getDate() + 1);
@@ -8816,7 +8986,8 @@
     nativeInput.dataset.numericUpgraded = '1';
 
     const wrapper = document.createElement('div');
-    wrapper.className = 'relative flex items-center w-full';
+    const hasFullWidth = /\bw-full\b/.test(nativeInput.className || '');
+    wrapper.className = hasFullWidth ? 'relative flex items-center w-full' : 'relative inline-flex items-center';
 
     const textInput = document.createElement('input');
     textInput.type = 'text';
@@ -8932,7 +9103,6 @@
 
     if (freq === 'monthly' && checkedMonths.length > 0) {
       e.preventDefault();
-      if (IS_READONLY_MODE) return;
 
       const baseDate = document.getElementById('inputDate').value;
       const baseEndDate = (document.getElementById('inputEndDate')?.value || '').trim();
@@ -8982,10 +9152,16 @@
       const shareLive = !!document.getElementById('inputShareLive')?.checked;
       const annualDefault = !!document.getElementById('inputAnnualDefault')?.checked;
 
-      // Remove original task if editing and converting to checked JUL-JUN monthly schedule
+      // Remove original task (and clean up its prior Google Calendar event) if editing and converting to JUL-JUN monthly schedule
       if (editId) {
         const existingIdx = plannerTasks.findIndex(t => t.id === editId);
-        if (existingIdx !== -1) plannerTasks.splice(existingIdx, 1);
+        if (existingIdx !== -1) {
+          const prevTask = plannerTasks[existingIdx];
+          if (prevTask?.gcalEventId && gcalSyncConfig?.autoSync && typeof deleteGoogleCalendarEventForTask === 'function') {
+            deleteGoogleCalendarEventForTask(prevTask);
+          }
+          plannerTasks.splice(existingIdx, 1);
+        }
       }
 
       const holidaySet = new Set(schoolHolidays.map(h => h.date));
@@ -9052,7 +9228,10 @@
           annualDefault,
           link,
           notes,
-          subtasks: []
+          subtasks: getCleanedModalSubtasks().map((s, si) => normalizeSubtask({
+            ...s,
+            id: `st_${Date.now()}_${idx}_${si}_${Math.random().toString(36).slice(2, 5)}`
+          }))
         };
         plannerTasks.push(newTaskObj);
         createdTasks.push(newTaskObj);
@@ -9117,12 +9296,6 @@
       }
     });
 
-    document.querySelectorAll('#rightTaskChecklist > div, #bossFocusList > div').forEach(card => {
-      const cb = card.querySelector('input[type="checkbox"]');
-      if (cb && cb.checked && !card.dataset.isSubtaskCard) {
-        card.style.display = 'none';
-      }
-    });
   }
 
   const observer = new MutationObserver(() => {
@@ -9140,47 +9313,6 @@
 })();
 </script>
 
-  <script>
-    function toggleSetupDropdown(e) {
-      if (e) e.stopPropagation();
-      const menu = document.getElementById('setupDropdownMenu');
-      const backdrop = document.getElementById('setupDropdownBackdrop');
-      if (!menu) return;
-      const isHidden = menu.classList.toggle('hidden');
-      if (backdrop) {
-        if (isHidden) backdrop.classList.add('hidden');
-        else backdrop.classList.remove('hidden');
-      }
-    }
-    function closeSetupDropdown() {
-      const menu = document.getElementById('setupDropdownMenu');
-      const backdrop = document.getElementById('setupDropdownBackdrop');
-      if (menu) menu.classList.add('hidden');
-      if (backdrop) backdrop.classList.add('hidden');
-    }
-
-    // Close modals when tapping outside their inner dialog card on mobile/desktop
-    ['backupModal', 'syncGuideModal', 'taskModal', 'rolesModal', 'holidayModal', 'yearPhasesModal', 'gcalEventEditModal'].forEach(function(modalId) {
-      const modalEl = document.getElementById(modalId);
-      if (modalEl) {
-        modalEl.addEventListener('click', function(e) {
-          if (e.target === modalEl) {
-            modalEl.classList.add('hidden');
-          }
-        });
-      }
-    });
-
-    document.addEventListener('keydown', function(e) {
-      if (e.key === 'Escape') {
-        closeSetupDropdown();
-        ['backupModal', 'syncGuideModal', 'taskModal', 'rolesModal', 'holidayModal', 'yearPhasesModal', 'gcalEventEditModal'].forEach(function(modalId) {
-          const el = document.getElementById(modalId);
-          if (el) el.classList.add('hidden');
-        });
-      }
-    });
-  </script>
 </body>
 
 </html>
