@@ -550,14 +550,6 @@
           </button>
         </div>
 
-        <!-- Compact "?" Help Button on lg/xl; expands to "? Tutorial" on 2xl -->
-        <a href="YOUR_TUTORIAL_URL_HERE" target="_blank" rel="noopener noreferrer"
-          class="hidden lg:inline-flex px-2.5 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-sky-200 border border-stone-600 rounded-lg transition-all items-center justify-center gap-1.5 shrink-0 whitespace-nowrap"
-          title="Open Planner Tutorial Guide" aria-label="Open Planner Tutorial Guide">
-          <i class="fa-solid fa-circle-question text-xs text-sky-300"></i>
-          <span class="hidden 2xl:inline">Tutorial</span>
-        </a>
-
         <!-- Desktop "Setup & Sync" Trigger Button -->
         <div class="edit-only-control shrink-0" id="setupMenuWrapper">
           <button type="button" onclick="toggleSetupDropdown(event)" id="navGCalSyncBtn" class="hidden lg:flex px-2.5 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-amber-200 border border-stone-600 rounded-lg transition-all items-center gap-1.5 shadow-sm shrink-0 whitespace-nowrap" title="Setup, Backup & Google Cloud Sync">
@@ -621,19 +613,16 @@
         </div>
       </button>
 
-      <!-- Help & Tutorial (visible below lg where top bar "?" button hides) -->
-      <div class="lg:hidden">
-        <div class="my-1 border-t border-stone-700"></div>
-        <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-stone-400">Help</div>
-        <a href="YOUR_TUTORIAL_URL_HERE" target="_blank" rel="noopener noreferrer" onclick="closeSetupDropdown();"
-          class="w-full text-left px-3.5 py-2.5 hover:bg-stone-700 flex items-center gap-2.5 transition-colors">
-          <i class="fa-solid fa-circle-question text-sky-300 w-4 text-center"></i>
-          <div>
-            <div class="font-semibold text-sky-200">Tutorial Guide</div>
-            <div class="text-[10px] text-stone-400">Step-by-step planner walkthrough</div>
-          </div>
-        </a>
-      </div>
+     <div class="my-1 border-t border-stone-700"></div>
+      <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-stone-400">Help</div>
+      <a href="https://docs.google.com/document/d/1ez_fPgBZ5K99yxHfVQ2wVxbaP1LMdK9ZzhoPU9s8Vys/edit?tab=t.0" target="_blank" rel="noopener noreferrer" onclick="closeSetupDropdown();"
+        class="w-full text-left px-3.5 py-2.5 hover:bg-stone-700 flex items-center gap-2.5 transition-colors">
+        <i class="fa-solid fa-circle-question text-sky-300 w-4 text-center"></i>
+        <div>
+          <div class="font-semibold text-sky-200">Tutorial Guide</div>
+          <div class="text-[10px] text-stone-400">Step-by-step planner walkthrough</div>
+        </div>
+      </a>
     </div>
   </header>
 
