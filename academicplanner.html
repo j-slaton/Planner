@@ -1951,10 +1951,11 @@
     };
 
     const DEFAULT_ROLES = [
-      { id: 'role_1', name: 'Data & Analytics', color: 'sage' },
-      { id: 'role_2', name: 'Operations, Safety & Logistics', color: 'rose' },
-      { id: 'role_3', name: 'Services/Support', color: 'amber' },
-      { id: 'role_4', name: 'Leadership & Admin', color: 'blue' }
+      { id: 'role_1', name: 'Personal', color: 'sage' },
+      { id: 'role_2', name: 'Data & Analytics', color: 'teal' },
+      { id: 'role_3', name: 'Operations, Safety & Logistics', color: 'rose' },
+      { id: 'role_4', name: 'Services/Support', color: 'amber' },
+      { id: 'role_5', name: 'Leadership & Admin', color: 'blue' }
     ];
 
     const DEFAULT_PEOPLE_GROUPS = [
@@ -6282,11 +6283,15 @@ function isUserActivelyEditing() {
       if (gcalTokenRefreshTimer) clearTimeout(gcalTokenRefreshTimer);
       // Refresh 10 minutes before the 60-minute token expires (minimum 60s)
       const refreshInMs = Math.max(60000, ((Number(expiresInSeconds) || 3600) - 600) * 1000);
-      gcalTokenRefreshTimer = setTimeout(() => {
+      gcalTokenRefreshTimer = setTimeout(async () => {
         if (gcalSyncConfig.clientId && gcalSyncConfig.userEmail) {
-          refreshGoogleTokenSilently().catch(err => {
-            console.warn('Proactive silent token refresh deferred:', err);
-          });
+          try {
+            await refreshGoogleTokenSilently();
+          } catch (err) {
+            console.warn('Proactive silent token refresh deferred, retrying in 5 mins:', err);
+            // Re-schedule a retry in 5 minutes so the hourly loop never dies
+            scheduleProactiveTokenRefresh(900);
+          }
         }
       }, refreshInMs);
     }
@@ -7171,10 +7176,10 @@ function isUserActivelyEditing() {
           }
           gcalAccessToken = tokenResponse.access_token;
           gcalTokenExpiry = Date.now() + ((Number(tokenResponse.expires_in) || 3600) * 1000);
-          scheduleProactiveTokenRefresh(tokenResponse.expires_in);
-          updateGCalSyncUIState();
           await fetchUserGoogleCalendarsList();
           localStorage.setItem('paper_planner_gcal_cfg_v4', JSON.stringify(gcalSyncConfig));
+          scheduleProactiveTokenRefresh(tokenResponse.expires_in);
+          updateGCalSyncUIState();
           await pullGoogleCalendarEvents(false);
           if (gcalSyncConfig.driveAutoSync !== false) {
             await loadPlannerStateFromGoogleDrive(false);
