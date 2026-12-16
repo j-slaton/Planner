@@ -154,6 +154,330 @@
     }
   </style>
 </head>
+<!-- ==================== INTERACTIVE GOOGLE DOC MODAL & PICKER ENHANCEMENT ==================== -->
+<div id="gdocInteractiveModal" class="fixed inset-0 bg-stone-900/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-2 sm:p-4">
+  <div class="bg-stone-50 rounded-2xl w-full max-w-6xl h-[90vh] flex flex-col paper-shadow border-2 border-stone-400 overflow-hidden">
+    <!-- Modal Header -->
+    <div class="bg-stone-800 text-stone-100 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-stone-700 shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <span class="w-7 h-7 rounded-lg bg-sky-600 text-white flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-file-lines text-xs"></i>
+        </span>
+        <div class="min-w-0">
+          <h3 id="gdocModalTitle" class="font-serif text-sm sm:text-base font-bold truncate">Linked Google Document</h3>
+          <p id="gdocModalSubtitle" class="text-[11px] text-stone-400 truncate">Interactive In-Planner Preview &amp; Scratchpad</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button type="button" id="gdocToggleNotesPaneBtn" onclick="toggleGDocModalNotesPane()"
+          class="px-2.5 py-1.5 text-xs font-semibold bg-stone-700 hover:bg-stone-600 text-amber-200 border border-stone-600 rounded-lg flex items-center gap-1.5">
+          <i class="fa-solid fa-pen-to-square"></i>
+          <span>Planner Notes</span>
+        </button>
+        <a id="gdocOpenExternalBtn" href="#" target="_blank" rel="noopener noreferrer"
+          class="px-3 py-1.5 text-xs font-semibold bg-sky-700 hover:bg-sky-600 text-white rounded-lg flex items-center gap-1.5 shadow-sm">
+          <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>
+          <span>Open in Google Docs</span>
+        </a>
+        <button type="button" onclick="closeGoogleDocModal()"
+          class="w-8 h-8 rounded-lg bg-stone-700 hover:bg-rose-700 text-stone-200 hover:text-white flex items-center justify-center transition-colors"
+          title="Close Document Viewer">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Modal Body: Embedded Document + Collapsible Side Scratchpad -->
+    <div class="flex-1 flex flex-col lg:flex-row min-h-0 bg-stone-200">
+      <!-- Embedded Google Doc Frame -->
+      <div class="flex-1 flex flex-col min-h-0 relative bg-white">
+        <div id="gdocEmbedNoticeBar" class="bg-amber-50 border-b border-amber-200 px-3 py-1.5 text-[11px] text-amber-950 flex items-center justify-between gap-2">
+          <span>
+            <i class="fa-solid fa-circle-info text-amber-700 mr-1"></i>
+            Viewing in interactive preview mode. If your organization blocks embeds or requires sign-in, use <strong>Open in Google Docs</strong> above.
+          </span>
+          <button type="button" onclick="document.getElementById('gdocEmbedNoticeBar').classList.add('hidden')" class="text-stone-500 hover:text-stone-800 px-1">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+        <iframe id="gdocPreviewIframe" src="about:blank" class="w-full flex-1 border-0" allow="clipboard-read; clipboard-write"></iframe>
+      </div>
+
+      <!-- Interactive Side-by-Side Planner Scratchpad -->
+      <div id="gdocModalNotesPane" class="w-full lg:w-80 border-t lg:border-t-0 lg:border-l border-stone-300 paper-texture p-3.5 flex flex-col gap-2.5 shrink-0 max-h-[42vh] lg:max-h-none">
+        <div class="flex items-center justify-between border-b border-stone-300 pb-1.5">
+          <span class="text-xs font-bold uppercase tracking-wider text-stone-800 flex items-center gap-1.5">
+            <i class="fa-solid fa-feather-pointed text-amber-800"></i> Quick Planner Notes
+          </span>
+          <span id="gdocNotesSaveBadge" class="text-[10px] text-stone-500 italic">Ready</span>
+        </div>
+
+        <div class="text-[11px] text-stone-600">
+          Target: <strong id="gdocNotesTargetLabel" class="text-stone-900">Selected Day's Notes</strong>
+        </div>
+
+        <textarea id="gdocModalScratchpad" rows="6"
+          placeholder="Take notes while reading this Google Doc, or paste action items..."
+          class="w-full flex-1 p-2.5 text-xs bg-white border border-stone-300 rounded-lg notebook-lines focus:outline-none focus:border-amber-700 resize-none"></textarea>
+
+        <div class="flex items-center justify-between gap-2 pt-1">
+          <button type="button" onclick="insertGDocLinkIntoTargetNotes()"
+            class="px-2.5 py-1.5 text-[11px] font-semibold bg-stone-200 hover:bg-stone-300 text-stone-800 rounded-lg">
+            + Pin Doc Link
+          </button>
+          <button type="button" onclick="saveGDocModalScratchpad()"
+            class="px-3 py-1.5 text-[11px] font-semibold bg-amber-800 hover:bg-amber-900 text-white rounded-lg shadow-sm">
+            Save to Planner
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  let activeGDocContext = {
+    url: '',
+    title: '',
+    taskId: null,
+    dateStr: null
+  };
+
+  function isGoogleWorkspaceDocUrl(url) {
+    if (!url) return false;
+    return /^https?:\/\/(docs|drive)\.google\.com\/(document|spreadsheets|presentation|file|open)/i.test(url.trim());
+  }
+
+  function toGoogleEmbedPreviewUrl(rawUrl) {
+    const clean = (rawUrl || '').trim();
+    if (!clean) return 'about:blank';
+
+    // Convert /document/d/ID/edit..., /spreadsheets/d/ID/edit..., /presentation/d/ID/edit..., /file/d/ID/view... -> /preview
+    const docMatch = clean.match(/^(https?:\/\/docs\.google\.com\/(?:document|spreadsheets|presentation)\/d\/[a-zA-Z0-9_-]+)/i);
+    if (docMatch) {
+      return `${docMatch[1]}/preview`;
+    }
+    const driveFileMatch = clean.match(/^(https?:\/\/drive\.google\.com\/file\/d\/[a-zA-Z0-9_-]+)/i);
+    if (driveFileMatch) {
+      return `${driveFileMatch[1]}/preview`;
+    }
+    const openIdMatch = clean.match(/^https?:\/\/drive\.google\.com\/open\?id=([a-zA-Z0-9_-]+)/i);
+    if (openIdMatch) {
+      return `https://drive.google.com/file/d/${openIdMatch[1]}/preview`;
+    }
+    return clean;
+  }
+
+  window.openGoogleDocModal = function (url, options = {}) {
+    if (!url) return;
+    const task = options.taskId ? plannerTasks.find(t => t.id === options.taskId) : null;
+    const dateStr = options.dateStr || (task ? task.date : selectedDateStr);
+    const title = options.title || (task ? task.title : 'Linked Google Document');
+
+    activeGDocContext = {
+      url,
+      title,
+      taskId: task ? task.id : null,
+      dateStr
+    };
+
+    document.getElementById('gdocModalTitle').textContent = title;
+    document.getElementById('gdocModalSubtitle').textContent = url;
+    document.getElementById('gdocOpenExternalBtn').href = url;
+    document.getElementById('gdocPreviewIframe').src = toGoogleEmbedPreviewUrl(url);
+
+    const scratchpad = document.getElementById('gdocModalScratchpad');
+    const targetLabel = document.getElementById('gdocNotesTargetLabel');
+    if (task) {
+      targetLabel.textContent = `Task Notes: "${task.title}"`;
+      scratchpad.value = task.notes || '';
+    } else {
+      targetLabel.textContent = `Daily Notes (${dateStr})`;
+      scratchpad.value = dailyNotes[dateStr] || '';
+    }
+
+    document.getElementById('gdocNotesSaveBadge').textContent = 'Ready';
+    document.getElementById('gdocInteractiveModal').classList.remove('hidden');
+  };
+
+  window.closeGoogleDocModal = function () {
+    const modal = document.getElementById('gdocInteractiveModal');
+    const iframe = document.getElementById('gdocPreviewIframe');
+    if (modal) modal.classList.add('hidden');
+    if (iframe) iframe.src = 'about:blank';
+  };
+
+  window.toggleGDocModalNotesPane = function () {
+    const pane = document.getElementById('gdocModalNotesPane');
+    if (pane) pane.classList.toggle('hidden');
+  };
+
+  window.saveGDocModalScratchpad = function () {
+    if (IS_READONLY_MODE) return;
+    const val = document.getElementById('gdocModalScratchpad').value;
+    const badge = document.getElementById('gdocNotesSaveBadge');
+
+    if (activeGDocContext.taskId) {
+      const task = plannerTasks.find(t => t.id === activeGDocContext.taskId);
+      if (task) {
+        task.notes = val.trim();
+        saveTasks();
+        renderPlannerSpread();
+        if (currentView === 'overview') renderTaskOverview();
+      }
+    } else if (activeGDocContext.dateStr) {
+      dailyNotes[activeGDocContext.dateStr] = val;
+      saveNotes();
+      if (activeGDocContext.dateStr === selectedDateStr) {
+        renderPlannerSpread();
+      }
+    }
+
+    badge.textContent = 'Saved to Planner ✓';
+    setTimeout(() => { badge.textContent = 'Ready'; }, 2000);
+  };
+
+  window.insertGDocLinkIntoTargetNotes = function () {
+    const scratchpad = document.getElementById('gdocModalScratchpad');
+    if (!scratchpad || !activeGDocContext.url) return;
+    if (!scratchpad.value.includes(activeGDocContext.url)) {
+      scratchpad.value = (scratchpad.value ? scratchpad.value.trim() + '\n' : '') + activeGDocContext.url;
+    }
+    saveGDocModalScratchpad();
+  };
+
+  // Google Drive Picker for Attaching Google Docs / Sheets / Slides
+  window.pickGoogleDocForInput = function (targetMode = 'taskModal') {
+    if (!hasValidGCalToken()) {
+      alert('Please connect your Google account under Setup & Sync -> Google Cloud Sync first, or paste any Google Doc URL directly into the input box.');
+      return;
+    }
+    if (!window.gapi) {
+      alert('Google Picker library is still loading. Please try again in a second or paste the Google Doc link directly.');
+      return;
+    }
+
+    gapi.load('picker', () => {
+      try {
+        const docsView = new google.picker.DocsView(google.picker.ViewId.DOCS)
+          .setIncludeFolders(true)
+          .setSelectFolderEnabled(false);
+
+        const picker = new google.picker.PickerBuilder()
+          .addView(docsView)
+          .setOAuthToken(gcalAccessToken)
+          .setTitle('Select a Google Doc, Sheet, or Slides File to Link')
+          .setCallback((data) => {
+            if (data.action === google.picker.Action.PICKED && data.docs && data.docs.length > 0) {
+              const doc = data.docs[0];
+              const docUrl = doc.url || `https://docs.google.com/document/d/${doc.id}/edit`;
+
+              if (targetMode === 'taskModal') {
+                const linkInput = document.getElementById('inputTaskLink');
+                const titleInput = document.getElementById('inputTitle');
+                if (linkInput) linkInput.value = docUrl;
+                if (titleInput && !titleInput.value.trim() && doc.name) {
+                  titleInput.value = doc.name;
+                }
+              } else if (targetMode === 'dailyNote') {
+                const existing = dailyNotes[selectedDateStr] || '';
+                const line = `${doc.name ? doc.name + ': ' : ''}${docUrl}`;
+                dailyNotes[selectedDateStr] = existing ? `${existing.trim()}\n${line}` : line;
+                saveNotes();
+                renderPlannerSpread();
+              }
+            }
+          })
+          .build();
+
+        picker.setVisible(true);
+      } catch (err) {
+        alert('Could not open Google Drive Picker: ' + err.message);
+      }
+    });
+  };
+
+  // Inject "Pick Google Doc" & "Preview" buttons into the Task Modal & Daily Notes
+  function injectGoogleDocButtons() {
+    const taskLinkInput = document.getElementById('inputTaskLink');
+    if (taskLinkInput && !document.getElementById('btnPickGoogleDocTaskModal')) {
+      const parentDiv = taskLinkInput.parentElement;
+      const row = document.createElement('div');
+      row.className = 'flex items-center gap-1.5';
+      taskLinkInput.parentNode.insertBefore(row, taskLinkInput);
+      row.appendChild(taskLinkInput);
+
+      const pickBtn = document.createElement('button');
+      pickBtn.id = 'btnPickGoogleDocTaskModal';
+      pickBtn.type = 'button';
+      pickBtn.onclick = () => window.pickGoogleDocForInput('taskModal');
+      pickBtn.title = 'Pick a Google Doc from Google Drive';
+      pickBtn.className = 'px-2.5 py-2 bg-sky-100 hover:bg-sky-200 text-sky-950 border border-sky-300 rounded-lg font-semibold text-[11px] flex items-center gap-1 shrink-0';
+      pickBtn.innerHTML = '<i class="fa-brands fa-google-drive text-sky-700"></i> <span>Pick Doc</span>';
+
+      const previewBtn = document.createElement('button');
+      previewBtn.id = 'btnPreviewGoogleDocTaskModal';
+      previewBtn.type = 'button';
+      previewBtn.onclick = () => {
+        const u = taskLinkInput.value.trim();
+        if (!u) return alert('Paste or pick a Google Doc URL first.');
+        window.openGoogleDocModal(u, {
+          title: document.getElementById('inputTitle')?.value.trim() || 'Linked Document',
+          taskId: document.getElementById('editTaskId')?.value || null,
+          dateStr: document.getElementById('inputDate')?.value || selectedDateStr
+        });
+      };
+      previewBtn.title = 'Open interactive preview inside planner';
+      previewBtn.className = 'px-2.5 py-2 bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 rounded-lg font-semibold text-[11px] flex items-center gap-1 shrink-0';
+      previewBtn.innerHTML = '<i class="fa-solid fa-up-right-and-down-left-from-center text-[10px]"></i>';
+
+      row.appendChild(pickBtn);
+      row.appendChild(previewBtn);
+      if (parentDiv) parentDiv.classList.add('space-y-1');
+    }
+
+    const toggleNoteBtn = document.getElementById('toggleNoteEditBtn');
+    if (toggleNoteBtn && !document.getElementById('btnLinkGDocDailyNote')) {
+      const linkDocBtn = document.createElement('button');
+      linkDocBtn.id = 'btnLinkGDocDailyNote';
+      linkDocBtn.type = 'button';
+      linkDocBtn.onclick = () => window.pickGoogleDocForInput('dailyNote');
+      linkDocBtn.title = 'Attach a Google Doc link to this day\'s notes';
+      linkDocBtn.className = 'edit-only-control text-[10px] font-semibold text-sky-950 bg-sky-100 hover:bg-sky-200 px-2 py-0.5 rounded border border-sky-300 inline-flex items-center gap-1';
+      linkDocBtn.innerHTML = '<i class="fa-solid fa-file-lines text-[9px] text-sky-700"></i> + Google Doc';
+      toggleNoteBtn.insertAdjacentElement('beforebegin', linkDocBtn);
+    }
+  }
+
+  // Intercept clicks on any Google Docs / Drive links in tasks, notes, or overview to open in the interactive modal
+  document.addEventListener('click', (e) => {
+    const anchor = e.target.closest('a[href]');
+    if (!anchor) return;
+    if (anchor.id === 'gdocOpenExternalBtn') return;
+    const href = anchor.getAttribute('href') || '';
+    if (!isGoogleWorkspaceDocUrl(href)) return;
+
+    e.preventDefault();
+    e.stopPropagation();
+
+    const taskCard = anchor.closest('[data-task-id]');
+    const taskId = taskCard ? taskCard.getAttribute('data-task-id') : null;
+    window.openGoogleDocModal(href, { taskId, dateStr: selectedDateStr });
+  }, true);
+
+  // Close interactive modal on backdrop click or Escape key
+  document.getElementById('gdocInteractiveModal')?.addEventListener('click', (e) => {
+    if (e.target.id === 'gdocInteractiveModal') window.closeGoogleDocModal();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') window.closeGoogleDocModal();
+  });
+
+  window.addEventListener('DOMContentLoaded', injectGoogleDocButtons);
+})();
+</script>
 
 <body class="h-full bg-stone-300 text-stone-800 flex flex-col min-h-screen selection:bg-amber-200">
 
@@ -161,37 +485,37 @@
   <header class="bg-stone-800 text-stone-100 shadow-md border-b border-stone-700 sticky top-0 z-30">
     <div class="max-w-7xl mx-auto px-3 sm:px-4 py-2 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
       
-      <!-- Row 1 (Mobile/Tablet) / Left Group (Desktop): Logo, Title, Self-Sizing Year Pill & Setup/Sync -->
-      <div class="flex items-center justify-between gap-2 min-w-0 shrink-0">
-        <div class="flex items-center gap-2.5 min-w-0">
+      <!-- Row 1 (Mobile/Tablet) / Left Group (Desktop): Logo, Title & Year Pill -->
+      <div class="flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2.5 shrink-0">
           <div class="w-8 h-8 rounded-lg bg-amber-600 text-stone-100 flex items-center justify-center font-serif text-lg font-bold shadow-inner shrink-0">
             <i class="fa-solid fa-book-open"></i>
           </div>
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
-              <h1 class="font-serif text-base sm:text-lg font-semibold tracking-wide whitespace-nowrap">
+          <div class="flex items-center gap-2 shrink-0">
+            <div>
+              <h1 class="font-serif text-base sm:text-lg font-semibold tracking-wide whitespace-nowrap leading-tight">
                 Academic Planner
               </h1>
-              <!-- Self-Sizing Multi-Year Pill Selector (immune to mobile 16px select override & fixed widths) -->
-              <div class="relative shrink-0" id="schoolYearDropdownWrapper">
-                <button type="button" id="schoolYearPillBtn" onclick="toggleSchoolYearPopover(event)"
-                  class="inline-flex items-center gap-1.5 bg-stone-700 hover:bg-stone-600 border border-stone-500 rounded-md px-2 py-0.5 text-xs font-sans font-semibold text-amber-200 whitespace-nowrap transition-colors shadow-sm"
-                  title="Switch Academic Year">
-                  <i class="fa-regular fa-calendar text-[10px] text-amber-400"></i>
-                  <span id="schoolYearPillLabel">2026–27</span>
-                  <i class="fa-solid fa-chevron-down text-[9px] text-stone-300"></i>
-                </button>
-                <div id="schoolYearPopover" class="hidden absolute left-0 top-full mt-1.5 w-44 bg-stone-800 border border-stone-600 rounded-xl shadow-2xl py-1 z-50 text-xs">
-                  <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-stone-400 border-b border-stone-700">Academic Year</div>
-                  <div id="schoolYearOptionsList" class="py-0.5"></div>
-                </div>
+              <p class="hidden 2xl:block text-[11px] text-stone-400 whitespace-nowrap">Work-Week Binder &amp; Tracker</p>
+            </div>
+            <!-- Self-Sizing Multi-Year Pill Selector -->
+            <div class="relative shrink-0" id="schoolYearDropdownWrapper">
+              <button type="button" id="schoolYearPillBtn" onclick="toggleSchoolYearPopover(event)"
+                class="inline-flex items-center gap-1.5 bg-stone-700 hover:bg-stone-600 border border-stone-500 rounded-md px-2.5 py-1 text-xs font-sans font-semibold text-amber-200 whitespace-nowrap transition-colors shadow-sm shrink-0"
+                title="Switch Academic Year">
+                <i class="fa-regular fa-calendar text-[10px] text-amber-400"></i>
+                <span id="schoolYearPillLabel">2026–27</span>
+                <i class="fa-solid fa-chevron-down text-[9px] text-stone-300"></i>
+              </button>
+              <div id="schoolYearPopover" class="hidden absolute left-0 top-full mt-1.5 w-44 bg-stone-800 border border-stone-600 rounded-xl shadow-2xl py-1 z-50 text-xs">
+                <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-stone-400 border-b border-stone-700">Academic Year</div>
+                <div id="schoolYearOptionsList" class="py-0.5"></div>
               </div>
             </div>
-            <p class="hidden 2xl:block text-[11px] text-stone-400 truncate">Work-Week Binder &amp; Tracker</p>
           </div>
         </div>
 
-        <!-- Mobile/Tablet Setup & Sync Trigger (shown below lg, hidden on lg+ where right-side group renders it) -->
+        <!-- Mobile/Tablet Setup & Sync Trigger (shown below lg, hidden on lg+) -->
         <div class="flex lg:hidden items-center gap-1.5 shrink-0 edit-only-control">
           <button type="button" onclick="toggleSetupDropdown(event)" class="px-2.5 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-amber-200 border border-stone-600 rounded-lg transition-all flex items-center gap-1.5 shadow-sm shrink-0" title="Setup, Backup & Google Cloud Sync">
             <span class="w-2 h-2 rounded-full bg-stone-400 shrink-0 sync-status-dot-mirror"></span>
@@ -203,7 +527,7 @@
       </div>
 
       <!-- Row 2 (Mobile/Tablet) / Right Group (Desktop): Primary View Tabs & Actions -->
-      <div class="flex items-center justify-between lg:justify-end min-w-0 flex-1 gap-1.5 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0">
+      <div class="flex items-center justify-between lg:justify-end min-w-0 gap-1.5 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0">
         <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <button onclick="switchBinderView('planner')" id="btn-view-planner" class="px-2.5 py-1.5 text-xs font-medium rounded-lg transition-all bg-amber-600 text-white shadow flex items-center gap-1 shrink-0">
             <i class="fa-solid fa-book"></i> <span>Planner</span>
@@ -218,13 +542,21 @@
 
         <!-- Desktop Direct Buttons for Roles & Holidays -->
         <div class="hidden xl:flex items-center gap-1.5 pl-1.5 border-l border-stone-700 shrink-0">
-          <button onclick="openRolesModal()" class="edit-only-control px-2.5 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-emerald-200 border border-stone-600 rounded-lg transition-all flex items-center gap-1.5 shrink-0">
+          <button onclick="openRolesModal()" class="edit-only-control px-2.5 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-emerald-200 border border-stone-600 rounded-lg transition-all flex items-center gap-1.5 shrink-0 whitespace-nowrap">
             <i class="fa-solid fa-users-gear text-xs"></i> Roles &amp; People
           </button>
-          <button onclick="openHolidayModal()" class="edit-only-control px-2.5 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-rose-200 border border-stone-600 rounded-lg transition-all flex items-center gap-1.5 shrink-0">
+          <button onclick="openHolidayModal()" class="edit-only-control px-2.5 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-rose-200 border border-stone-600 rounded-lg transition-all flex items-center gap-1.5 shrink-0 whitespace-nowrap">
             <i class="fa-solid fa-umbrella-beach text-xs"></i> Holidays
           </button>
         </div>
+
+        <!-- Compact "?" Help Button on lg/xl; expands to "? Tutorial" on 2xl -->
+        <a href="YOUR_TUTORIAL_URL_HERE" target="_blank" rel="noopener noreferrer"
+          class="hidden lg:inline-flex px-2.5 py-1.5 text-xs font-medium bg-stone-700 hover:bg-stone-600 text-sky-200 border border-stone-600 rounded-lg transition-all items-center justify-center gap-1.5 shrink-0 whitespace-nowrap"
+          title="Open Planner Tutorial Guide" aria-label="Open Planner Tutorial Guide">
+          <i class="fa-solid fa-circle-question text-xs text-sky-300"></i>
+          <span class="hidden 2xl:inline">Tutorial</span>
+        </a>
 
         <!-- Desktop "Setup & Sync" Trigger Button -->
         <div class="edit-only-control shrink-0" id="setupMenuWrapper">
@@ -240,10 +572,10 @@
 
     </div>
 
-    <!-- Mobile Touch Backdrop (tapping outside closes Setup & Sync menu cleanly on iOS/Android) -->
+    <!-- Mobile Touch Backdrop -->
     <div id="setupDropdownBackdrop" onclick="closeSetupDropdown()" class="hidden fixed inset-0 bg-stone-950/40 z-40 lg:bg-transparent"></div>
 
-    <!-- Setup & Sync Dropdown Menu (Outside overflow-x-auto so desktop never clips it & mobile can always dismiss it) -->
+    <!-- Setup & Sync Dropdown Menu -->
     <div id="setupDropdownMenu" class="hidden fixed right-3 sm:right-4 top-12 w-64 bg-stone-800 border border-stone-600 rounded-xl shadow-2xl py-1.5 z-50 text-xs text-stone-100">
       <div class="flex items-center justify-between px-3 py-1 border-b border-stone-700/80 mb-1">
         <span class="text-[10px] font-bold uppercase tracking-wider text-amber-300">Setup &amp; Sync</span>
@@ -252,11 +584,10 @@
         </button>
       </div>
 
-      <!-- Planner Configuration (visible on tablet/mobile where top bar buttons hide) -->
+      <!-- Planner Configuration (visible below xl where top bar buttons hide) -->
       <div class="xl:hidden">
         <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-stone-400">Planner Configuration</div>
-        <button type="button" onclick="closeSetupDropdown();
-        if (typeof closeSchoolYearPopover === 'function') closeSchoolYearPopover(); openRolesModal();" class="w-full text-left px-3.5 py-2.5 hover:bg-stone-700 flex items-center gap-2.5 transition-colors">
+        <button type="button" onclick="closeSetupDropdown(); if (typeof closeSchoolYearPopover === 'function') closeSchoolYearPopover(); openRolesModal();" class="w-full text-left px-3.5 py-2.5 hover:bg-stone-700 flex items-center gap-2.5 transition-colors">
           <i class="fa-solid fa-users-gear text-emerald-300 w-4 text-center"></i>
           <div>
             <div class="font-semibold text-emerald-200">Roles &amp; People</div>
@@ -289,6 +620,20 @@
           <div class="text-[10px] text-stone-400">Export or import JSON planner file</div>
         </div>
       </button>
+
+      <!-- Help & Tutorial (visible below lg where top bar "?" button hides) -->
+      <div class="lg:hidden">
+        <div class="my-1 border-t border-stone-700"></div>
+        <div class="px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-stone-400">Help</div>
+        <a href="YOUR_TUTORIAL_URL_HERE" target="_blank" rel="noopener noreferrer" onclick="closeSetupDropdown();"
+          class="w-full text-left px-3.5 py-2.5 hover:bg-stone-700 flex items-center gap-2.5 transition-colors">
+          <i class="fa-solid fa-circle-question text-sky-300 w-4 text-center"></i>
+          <div>
+            <div class="font-semibold text-sky-200">Tutorial Guide</div>
+            <div class="text-[10px] text-stone-400">Step-by-step planner walkthrough</div>
+          </div>
+        </a>
+      </div>
     </div>
   </header>
 
@@ -1512,18 +1857,18 @@
   <script>
     // --- 1. ACADEMIC MONTH TEMPLATES (DYNAMICALLY GENERATED FOR ANY SCHOOL YEAR) ---
     const MONTH_PHASES = [
-      { m: 7, short: 'JUL', name: 'July', phase: 'Year Setup & Audits' },
-      { m: 8, short: 'AUG', name: 'August', phase: 'School Opening' },
-      { m: 9, short: 'SEP', name: 'September', phase: 'Fall Attendance Audit' },
-      { m: 10, short: 'OCT', name: 'October', phase: 'CALPADS Fall 1 Census' },
-      { m: 11, short: 'NOV', name: 'November', phase: 'Trimester 1 Close' },
-      { m: 12, short: 'DEC', name: 'December', phase: 'Fall 1 Approval' },
-      { m: 1, short: 'JAN', name: 'January', phase: 'CALPADS Fall 2 Prep' },
-      { m: 2, short: 'FEB', name: 'February', phase: 'Spring State Testing Setup' },
-      { m: 3, short: 'MAR', name: 'March', phase: 'CALPADS Fall 2 Signoff' },
-      { m: 4, short: 'APR', name: 'April', phase: 'CAASPP / ELPAC Testing Window' },
-      { m: 5, short: 'MAY', name: 'May', phase: 'EOY Graduation & Transcripts' },
-      { m: 6, short: 'JUN', name: 'June', phase: 'CALPADS EOY Certification' }
+      { m: 7, short: 'JUL', name: 'July', phase: 'Annual Reset & Setup' },
+      { m: 8, short: 'AUG', name: 'August', phase: 'Readiness & Onboarding' },
+      { m: 9, short: 'SEP', name: 'September', phase: 'Fall Kickoff' },
+      { m: 10, short: 'OCT', name: 'October', phase: 'Mid-Term Checkpoint' },
+      { m: 11, short: 'NOV', name: 'November', phase: 'Transition & Registration' },
+      { m: 12, short: 'DEC', name: 'December', phase: 'Fall Closure' },
+      { m: 1, short: 'JAN', name: 'January', phase: 'Winter/Spring Launch' },
+      { m: 2, short: 'FEB', name: 'February', phase: 'Mid-Year Evaluation' },
+      { m: 3, short: 'MAR', name: 'March', phase: 'Spring Recess & Future Planning' },
+      { m: 4, short: 'APR', name: 'April', phase: 'Capstone & Enrollment' },
+      { m: 5, short: 'MAY', name: 'May', phase: 'Final Assessments & Graduation' },
+      { m: 6, short: 'JUN', name: 'June', phase: 'Wrap-Up & Reflection' }
     ];
 
     function buildAcademicMonthsForStartYear(startYear) {
@@ -1555,18 +1900,22 @@
 
     const DEFAULT_ROLES = [
       { id: 'role_1', name: 'Data & Analytics', color: 'sage' },
-      { id: 'role_2', name: 'CALPADS & Compliance', color: 'rose' },
-      { id: 'role_3', name: 'SIS Administration', color: 'amber' },
+      { id: 'role_2', name: 'Operations, Safety & Logistics', color: 'rose' },
+      { id: 'role_3', name: 'Services/Support', color: 'amber' },
       { id: 'role_4', name: 'Leadership & Admin', color: 'blue' }
     ];
 
     const DEFAULT_PEOPLE_GROUPS = [
-      'Site Principals',
-      'Counseling Team',
-      'SpEd Department',
+      'Leadership',
+      'Counseling',
+      'Sped',
+      'Operations',
+      'Finance',
+      'HR',
+      'IT',
+      'Talent',
       'District Cabinet',
-      'Attendance Clerks',
-      'IT & SIS Support'
+      'Strategy'
     ];
 
     // Default Holidays (Covers 2026-2027 & 2027-2028)
@@ -1609,8 +1958,8 @@
     const SEED_TASKS = [
       {
         id: '1',
-        title: 'CALPADS Census Day Prep',
-        role: 'CALPADS & Compliance',
+        title: 'Example:CALPADS Census Day Prep',
+        role: 'Data & Analytics',
         person: 'Counseling Team',
         tags: ['census', 'fall1'],
         frequency: 'once',
@@ -1656,8 +2005,8 @@
       },
       {
         id: '2',
-        title: 'SIS Master Schedule Rollover',
-        role: 'SIS Administration',
+        title: 'Example 2. SIS Master Schedule Rollover',
+        role: 'Operations, Safety & Logistics',
         person: 'Site Principals',
         tags: ['setup', 'sis'],
         frequency: 'once',
@@ -1672,40 +2021,6 @@
           { id: 'st_201', text: 'Verify bell schedules across all school sites', completed: true, link: '', date: '', startTime: '', endTime: '', gcal: false },
           { id: 'st_202', text: 'Roll over student next-grade assignments', completed: true, link: '', date: '', startTime: '', endTime: '', gcal: false }
         ]
-      },
-      {
-        id: '3',
-        title: 'Weekly Attendance & Chronic Absenteeism Audit',
-        role: 'Data & Analytics',
-        person: 'Attendance Clerks',
-        tags: ['attendance', 'weekly'],
-        frequency: 'weekly',
-        repeatEnd: '2027-06-10',
-        skipHolidays: true,
-        date: '2026-12-02',
-        completedDates: [],
-        gcal: false,
-        shareLive: true,
-        annualDefault: true,
-        link: '',
-        notes: 'Pull ADA report for site principals.',
-        subtasks: []
-      },
-      {
-        id: '4',
-        title: 'Board Monthly Progress Report',
-        role: 'Leadership & Admin',
-        person: 'District Cabinet',
-        tags: ['board', 'report'],
-        frequency: 'once',
-        date: '2026-12-10',
-        completed: false,
-        gcal: true,
-        shareLive: true,
-        annualDefault: false,
-        link: '',
-        notes: '',
-        subtasks: []
       }
     ];
 
