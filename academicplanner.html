@@ -2090,6 +2090,7 @@
     let pulledGCalEvents = [];
     let gcalSyncConfig = {
       clientId: '78023775147-g2ca28u3ijhjt6cpp0rtmgdbo70eu7fp.apps.googleusercontent.com',
+      userEmail: '', // Stores signed-in email for silent login_hint refreshes
       calendarId: 'primary',
       calendarName: 'Primary',
       autoSync: false,
@@ -2116,6 +2117,9 @@
     let gcalAccessToken = '';
     let gcalTokenExpiry = 0;
     let gcalTokenClient = null;
+    let gcalTokenRefreshTimer = null;
+    let gcalSilentRefreshPromise = null;
+    let gcalIsSilentAttempt = false;
     let availableStartYears = [2026, 2027, 2028, 2029];
     let activeStartYear = 2026;
     let ACADEMIC_YEAR_MONTHS = buildAcademicMonthsForStartYear(activeStartYear);
@@ -2159,6 +2163,7 @@
       renderMonthTabs();
       renderPlannerSpread();
       setupOverviewGlobalInteractions();
+      attemptSilentGoogleReconnectOnLoad();
     });
 
     function setupOverviewGlobalInteractions() {
@@ -2307,11 +2312,38 @@
       rowEl.classList.add('task-just-added-highlight');
     }
 
-    // --- AUTOMATIC LIVE COWORKER POLLING (EVERY 20s + ON TAB FOCUS) ---
+// --- CHECK IF USER IS ACTIVELY EDITING BEFORE AUTO-SYNCING ---
+function isUserActivelyEditing() {
+    // Check if any modal in the planner is currently visible
+    const modals = [
+        'taskModal',
+        'gcalEventEditModal',
+        'rolesModal',
+        'holidayModal',
+        'syncGuideModal',
+        'backupModal',
+        'yearPhasesModal',
+        'allDailyNotesModal',
+        'gdocInteractiveModal'
+    ];
+    const isModalOpen = modals.some(id => {
+        const el = document.getElementById(id);
+        return el && !el.classList.contains('hidden');
+    });
+
+    // Also check if the user is currently typing inside an input, textarea, or select
+    const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+    const isTyping = activeTag === 'input' || activeTag === 'textarea' || activeTag === 'select';
+
+    return isModalOpen || isTyping;
+}
+
+
+       // --- AUTOMATIC LIVE COWORKER POLLING (EVERY 20s + ON TAB FOCUS) ---
     function startCoworkerLiveAutoSyncLoop() {
       if (coworkerLivePollTimer) clearInterval(coworkerLivePollTimer);
       coworkerLivePollTimer = setInterval(async () => {
-        if (document.hidden || !hasValidGCalToken()) return;
+        if (document.hidden || !hasValidGCalToken() || isUserActivelyEditing()) return;
         if ((sharedFeedConfig.subscriptions || []).length > 0) {
           await refreshAllSubscribedCoworkerFeeds(false);
         }
@@ -6246,6 +6278,126 @@
       return !!(gcalAccessToken && Date.now() < gcalTokenExpiry - 30000);
     }
 
+    function scheduleProactiveTokenRefresh(expiresInSeconds) {
+      if (gcalTokenRefreshTimer) clearTimeout(gcalTokenRefreshTimer);
+      // Refresh 10 minutes before the 60-minute token expires (minimum 60s)
+      const refreshInMs = Math.max(60000, ((Number(expiresInSeconds) || 3600) - 600) * 1000);
+      gcalTokenRefreshTimer = setTimeout(() => {
+        if (gcalSyncConfig.clientId && gcalSyncConfig.userEmail) {
+          refreshGoogleTokenSilently().catch(err => {
+            console.warn('Proactive silent token refresh deferred:', err);
+          });
+        }
+      }, refreshInMs);
+    }
+
+    function refreshGoogleTokenSilently() {
+      if (gcalSilentRefreshPromise) return gcalSilentRefreshPromise;
+
+      gcalSilentRefreshPromise = new Promise((resolve, reject) => {
+        if (!gcalSyncConfig.clientId || !window.google?.accounts?.oauth2) {
+          gcalSilentRefreshPromise = null;
+          return reject(new Error('Google Identity Services not initialized'));
+        }
+
+        if (!gcalTokenClient) {
+          initPlannerTokenClient(gcalSyncConfig.clientId);
+        }
+
+        // Temporarily wrap callback so silent refreshes resolve/reject cleanly without alerts
+        const originalCallback = gcalTokenClient.callback;
+        gcalIsSilentAttempt = true;
+
+        gcalTokenClient.callback = async (tokenResponse) => {
+          gcalTokenClient.callback = originalCallback;
+          gcalIsSilentAttempt = false;
+          gcalSilentRefreshPromise = null;
+
+          if (tokenResponse.error) {
+            updateGCalSyncUIState();
+            return reject(new Error(tokenResponse.error));
+          }
+
+          gcalAccessToken = tokenResponse.access_token;
+          gcalTokenExpiry = Date.now() + ((Number(tokenResponse.expires_in) || 3600) * 1000);
+          scheduleProactiveTokenRefresh(tokenResponse.expires_in);
+          updateGCalSyncUIState();
+          resolve(gcalAccessToken);
+        };
+
+        try {
+          gcalTokenClient.requestAccessToken({
+            prompt: '',
+            login_hint: gcalSyncConfig.userEmail || undefined
+          });
+        } catch (err) {
+          gcalTokenClient.callback = originalCallback;
+          gcalIsSilentAttempt = false;
+          gcalSilentRefreshPromise = null;
+          reject(err);
+        }
+      });
+
+      return gcalSilentRefreshPromise;
+    }
+
+    async function fetchWithGoogleAuth(url, options = {}) {
+      if (!hasValidGCalToken() && gcalSyncConfig.clientId && gcalSyncConfig.userEmail) {
+        try {
+          await refreshGoogleTokenSilently();
+        } catch (e) {
+          // Proceed to let caller handle missing token
+        }
+      }
+
+      const buildHeaders = () => ({
+        ...(options.headers || {}),
+        Authorization: `Bearer ${gcalAccessToken}`
+      });
+
+      let res = await fetch(url, { ...options, headers: buildHeaders() });
+
+      // If token expired mid-session (401), refresh silently and retry once
+      if (res.status === 401 && gcalSyncConfig.clientId && gcalSyncConfig.userEmail) {
+        try {
+          await refreshGoogleTokenSilently();
+          res = await fetch(url, { ...options, headers: buildHeaders() });
+        } catch (err) {
+          console.warn('Silent 401 recovery failed:', err);
+        }
+      }
+      return res;
+    }
+
+    function attemptSilentGoogleReconnectOnLoad() {
+      if (!gcalSyncConfig.clientId || !gcalSyncConfig.userEmail) return;
+
+      let attempts = 0;
+      const waitForGis = setInterval(async () => {
+        attempts++;
+        if (window.google?.accounts?.oauth2) {
+          clearInterval(waitForGis);
+          try {
+            await refreshGoogleTokenSilently();
+            await fetchUserGoogleCalendarsList();
+            await pullGoogleCalendarEvents(false);
+            if (gcalSyncConfig.driveAutoSync !== false) {
+              await loadPlannerStateFromGoogleDrive(false);
+            }
+            if ((sharedFeedConfig.subscriptions || []).length > 0) {
+              await refreshAllSubscribedCoworkerFeeds(false);
+            }
+            startCoworkerLiveAutoSyncLoop();
+            startGCalRollingAutoSyncLoop();
+          } catch (err) {
+            console.log('Silent reconnect on load requires manual click:', err.message);
+          }
+        } else if (attempts >= 30) {
+          clearInterval(waitForGis);
+        }
+      }, 500);
+    }
+
     function updateGCalSyncUIState() {
       const connected = hasValidGCalToken();
       const navDot = document.getElementById('navGCalStatusDot');
@@ -6264,7 +6416,7 @@
         navDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
         navLabel.innerText = 'Google Live';
         badge.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-900 border border-emerald-300';
-        badge.innerText = 'Connected';
+        badge.innerText = gcalSyncConfig.userEmail ? `Connected (${gcalSyncConfig.userEmail})` : 'Connected';
         connectedControls.classList.remove('hidden');
       } else {
         navDot.className = pulledGCalEvents.length > 0 ? 'w-2 h-2 rounded-full bg-sky-400' : 'w-2 h-2 rounded-full bg-stone-400';
@@ -6561,7 +6713,7 @@
         if (!fileId) {
           // Search if feed file already exists in user's visible Google Drive root
           const q = encodeURIComponent(`name='${SHARED_FEED_FILENAME}' and trashed=false and 'me' in owners`);
-          const listRes = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=5`, {
+          const listRes = await fetchWithGoogleAuth(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name)&pageSize=5`, {
             headers: { Authorization: `Bearer ${gcalAccessToken}` }
           });
           if (listRes.ok) {
@@ -6617,7 +6769,7 @@
           .filter(e => e.includes('@'));
 
         for (const email of emails) {
-          await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/permissions?sendNotificationEmail=false`, {
+          await fetchWithGoogleAuth(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}/permissions?sendNotificationEmail=false`, {
             method: 'POST',
             headers: {
               Authorization: `Bearer ${gcalAccessToken}`,
@@ -6697,7 +6849,7 @@
       }
 
       try {
-        const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`, {
+        const res = await fetchWithGoogleAuth(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`, {
           headers: { Authorization: `Bearer ${gcalAccessToken}` }
         });
         if (!res.ok) {
@@ -6755,7 +6907,7 @@
 
       try {
         const q = encodeURIComponent(`name='${SHARED_FEED_FILENAME}' and sharedWithMe=true and trashed=false`);
-        const res = await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,owners)&pageSize=20`, {
+        const res = await fetchWithGoogleAuth(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name,owners)&pageSize=20`, {
           headers: { Authorization: `Bearer ${gcalAccessToken}` }
         });
         if (!res.ok) throw new Error('Drive search failed (' + res.status + ')');
@@ -6889,7 +7041,7 @@
     async function findGoogleDriveBackupFileId() {
       if (gcalSyncConfig.driveFileId) return gcalSyncConfig.driveFileId;
       const q = encodeURIComponent(`name='${GDRIVE_BACKUP_FILENAME}' and trashed=false`);
-      const res = await fetch(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,name,modifiedTime)&pageSize=5`, {
+      const res = await fetchWithGoogleAuth(`https://www.googleapis.com/drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,name,modifiedTime)&pageSize=5`, {
         headers: { Authorization: `Bearer ${gcalAccessToken}` }
       });
       if (!res.ok) return '';
@@ -6979,7 +7131,7 @@
           return;
         }
 
-        const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`, {
+        const res = await fetchWithGoogleAuth(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`, {
           headers: { Authorization: `Bearer ${gcalAccessToken}` }
         });
         if (!res.ok) throw new Error('Drive download HTTP ' + res.status);
@@ -7006,8 +7158,36 @@
         if (forceOverwrite) alert('Could not load from Google Drive: ' + err.message);
       }
     }
-
-    function connectGoogleCalendar() {
+    function initPlannerTokenClient(clientId) {
+      gcalTokenClient = google.accounts.oauth2.initTokenClient({
+        client_id: clientId,
+        scope: 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file',
+        callback: async (tokenResponse) => {
+          if (tokenResponse.error) {
+            if (!gcalIsSilentAttempt) {
+              alert('Google authorization error: ' + tokenResponse.error);
+            }
+            return;
+          }
+          gcalAccessToken = tokenResponse.access_token;
+          gcalTokenExpiry = Date.now() + ((Number(tokenResponse.expires_in) || 3600) * 1000);
+          scheduleProactiveTokenRefresh(tokenResponse.expires_in);
+          updateGCalSyncUIState();
+          await fetchUserGoogleCalendarsList();
+          localStorage.setItem('paper_planner_gcal_cfg_v4', JSON.stringify(gcalSyncConfig));
+          await pullGoogleCalendarEvents(false);
+          if (gcalSyncConfig.driveAutoSync !== false) {
+            await loadPlannerStateFromGoogleDrive(false);
+          }
+          if ((sharedFeedConfig.subscriptions || []).length > 0) {
+            await refreshAllSubscribedCoworkerFeeds(false);
+          }
+          startCoworkerLiveAutoSyncLoop();
+          startGCalRollingAutoSyncLoop();
+        }
+      });
+    }
+   function connectGoogleCalendar() {
       const clientId = (document.getElementById('gcalClientIdInput').value || gcalSyncConfig.clientId || '').trim();
       if (!clientId) {
         document.getElementById('gcalSetupHelp').classList.remove('hidden');
@@ -7021,39 +7201,20 @@
         return;
       }
 
-      gcalTokenClient = google.accounts.oauth2.initTokenClient({
-        client_id: clientId,
-        scope: 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/drive.appdata https://www.googleapis.com/auth/drive.file',
-        callback: async (tokenResponse) => {
-          if (tokenResponse.error) {
-            alert('Google authorization error: ' + tokenResponse.error);
-            return;
-          }
-          gcalAccessToken = tokenResponse.access_token;
-          gcalTokenExpiry = Date.now() + ((Number(tokenResponse.expires_in) || 3500) * 1000);
-          updateGCalSyncUIState();
-          await fetchUserGoogleCalendarsList();
-          await pullGoogleCalendarEvents(false);
-          if (gcalSyncConfig.driveAutoSync !== false) {
-            await loadPlannerStateFromGoogleDrive(false);
-          }
-          if ((sharedFeedConfig.subscriptions || []).length > 0) {
-            await refreshAllSubscribedCoworkerFeeds(false);
-          }
-          startCoworkerLiveAutoSyncLoop();
-          startGCalRollingAutoSyncLoop();
-        }
-      });
+      initPlannerTokenClient(clientId);
 
       gcalTokenClient.requestAccessToken({ prompt: '' });
     }
 
     function disconnectGoogleCalendar() {
+      if (gcalTokenRefreshTimer) clearTimeout(gcalTokenRefreshTimer);
       if (gcalAccessToken && window.google?.accounts?.oauth2) {
         google.accounts.oauth2.revoke(gcalAccessToken, () => {});
       }
       gcalAccessToken = '';
       gcalTokenExpiry = 0;
+      gcalSyncConfig.userEmail = '';
+      localStorage.setItem('paper_planner_gcal_cfg_v4', JSON.stringify(gcalSyncConfig));
       pulledGCalEvents = [];
       localStorage.removeItem('paper_planner_gcal_events_v4');
       updateGCalSyncUIState();
@@ -7063,7 +7224,7 @@
     async function fetchUserGoogleCalendarsList() {
       if (!hasValidGCalToken()) return;
       try {
-        const res = await fetch('https://www.googleapis.com/calendar/v3/users/me/calendarList', {
+        const res = await fetchWithGoogleAuth('https://www.googleapis.com/calendar/v3/users/me/calendarList', {
           headers: { Authorization: `Bearer ${gcalAccessToken}` }
         });
         if (!res.ok) return;
@@ -7071,7 +7232,10 @@
         const sel = document.getElementById('gcalTargetCalendarSelect');
         sel.innerHTML = '';
         (data.items || []).forEach(cal => {
-          if (cal.accessRole === 'owner' || cal.accessRole === 'writer' || cal.accessRole === 'reader') {
+            if (cal.primary && cal.id && cal.id.includes('@')) {
+                gcalSyncConfig.userEmail = cal.id;
+            }
+            if (cal.accessRole === 'owner' || cal.accessRole === 'writer' || cal.accessRole === 'reader') {
             const opt = document.createElement('option');
             opt.value = cal.primary ? 'primary' : cal.id;
             opt.innerText = cal.primary ? `${cal.summary} (Primary)` : cal.summary;
@@ -7156,17 +7320,25 @@
     function startGCalRollingAutoSyncLoop() {
       if (gcalRollingAutoSyncTimer) clearInterval(gcalRollingAutoSyncTimer);
       gcalRollingAutoSyncTimer = setInterval(() => {
-        if (!document.hidden && hasValidGCalToken()) {
+        if (!document.hidden && hasValidGCalToken() && !isUserActivelyEditing()) {
           pullGoogleCalendarEvents(false, 'ROLLING_WINDOW');
         }
       }, 5 * 60 * 1000);
     }
 
-    document.addEventListener('visibilitychange', () => {
-      if (!document.hidden && hasValidGCalToken()) {
-        pullGoogleCalendarEvents(false, 'ROLLING_WINDOW');
-        if ((sharedFeedConfig.subscriptions || []).length > 0) {
-          refreshAllSubscribedCoworkerFeeds(false);
+    document.addEventListener('visibilitychange', async () => {
+      if (!document.hidden && !isUserActivelyEditing()) {
+        if (!hasValidGCalToken() && gcalSyncConfig.clientId && gcalSyncConfig.userEmail) {
+          try {
+            await refreshGoogleTokenSilently();
+            await fetchUserGoogleCalendarsList();
+          } catch (e) {}
+        }
+        if (hasValidGCalToken()) {
+          pullGoogleCalendarEvents(false, 'ROLLING_WINDOW');
+          if ((sharedFeedConfig.subscriptions || []).length > 0) {
+            refreshAllSubscribedCoworkerFeeds(false);
+          }
         }
       }
     });
@@ -7444,7 +7616,7 @@
           colorId: newColorId || null
         };
 
-        const res = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${calId}/events/${encodeURIComponent(eventId)}?sendUpdates=${sendUpdates}`, {
+        const res = await fetchWithGoogleAuth(`https://www.googleapis.com/calendar/v3/calendars/${calId}/events/${encodeURIComponent(eventId)}?sendUpdates=${sendUpdates}`, {
           method: 'PATCH',
           headers: {
             Authorization: `Bearer ${gcalAccessToken}`,
@@ -7563,7 +7735,7 @@
 
       try {
         const calId = encodeURIComponent(gcalSyncConfig.calendarId || 'primary');
-        const getRes = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${calId}/events/${encodeURIComponent(gcalEventId)}`, {
+        const getRes = await fetchWithGoogleAuth(`https://www.googleapis.com/calendar/v3/calendars/${calId}/events/${encodeURIComponent(gcalEventId)}`, {
           headers: { Authorization: `Bearer ${gcalAccessToken}` }
         });
         if (!getRes.ok) throw new Error(`Could not load invite (${getRes.status})`);
@@ -7575,7 +7747,7 @@
           return isTarget ? { ...att, responseStatus } : att;
         });
 
-        const patchRes = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${calId}/events/${encodeURIComponent(gcalEventId)}?sendUpdates=all`, {
+        const patchRes = await fetchWithGoogleAuth(`https://www.googleapis.com/calendar/v3/calendars/${calId}/events/${encodeURIComponent(gcalEventId)}?sendUpdates=all`, {
           method: 'PATCH',
           headers: {
             Authorization: `Bearer ${gcalAccessToken}`,
@@ -7743,7 +7915,7 @@
       const existing = (searchData.items || []).find(e => e.status !== 'cancelled');
 
       if (existing) {
-        const patchRes = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${calId}/events/${encodeURIComponent(existing.id)}`, {
+        const patchRes = await fetchWithGoogleAuth(`https://www.googleapis.com/calendar/v3/calendars/${calId}/events/${encodeURIComponent(existing.id)}`, {
           method: 'PATCH',
           headers: {
             Authorization: `Bearer ${gcalAccessToken}`,
@@ -7753,7 +7925,7 @@
         });
         return patchRes.ok;
       } else {
-        const postRes = await fetch(`https://www.googleapis.com/calendar/v3/calendars/${calId}/events`, {
+        const postRes = await fetchWithGoogleAuth(`https://www.googleapis.com/calendar/v3/calendars/${calId}/events`, {
           method: 'POST',
           headers: {
             Authorization: `Bearer ${gcalAccessToken}`,
